@@ -1,6 +1,13 @@
 const { v4: uuidv4 } = require('uuid');
 const Aluno = require('../models/Aluno');
 
+function tratarErroUpdate(res, err, fallbackMsg) {
+  if (err.name === 'ValidationError') {
+    return res.status(400).json({ erro: err.message });
+  }
+  return res.status(500).json({ erro: fallbackMsg });
+}
+
 // ─── PERFIL ──────────────────────────────────────────────
 
 async function getMe(req, res) {
@@ -16,32 +23,57 @@ async function getMe(req, res) {
 async function updateMe(req, res) {
   try {
     const campos = {};
+    const remover = {};
     const { linkedin, meta_horas_semana, bio } = req.body;
 
     if (meta_horas_semana !== undefined) {
-      const horas = Number(meta_horas_semana);
-      if (isNaN(horas) || horas < 1 || horas > 168)
-        return res.status(400).json({ erro: 'meta_horas_semana deve ser um número entre 1 e 168' });
-      campos.meta_horas_semana = horas;
+      if (meta_horas_semana === null || meta_horas_semana === '') {
+        remover.meta_horas_semana = 1;
+      } else {
+        const horas = Number(meta_horas_semana);
+        if (!Number.isInteger(horas) || horas < 1 || horas > 168) {
+          return res.status(400).json({ erro: 'meta_horas_semana deve ser um número inteiro entre 1 e 168' });
+        }
+        campos.meta_horas_semana = horas;
+      }
     }
 
     if (linkedin !== undefined) {
-      if (linkedin && !/^https?:\/\/.+/.test(linkedin))
+      if (typeof linkedin !== 'string') {
+        return res.status(400).json({ erro: 'LinkedIn deve ser um texto válido' });
+      }
+      const linkedinLimpo = linkedin.trim();
+      if (linkedinLimpo && !/^https?:\/\/.+/.test(linkedinLimpo)) {
         return res.status(400).json({ erro: 'LinkedIn deve ser uma URL válida (ex: https://linkedin.com/in/...)' });
-      campos.linkedin = linkedin;
+      }
+      campos.linkedin = linkedinLimpo;
     }
 
-    if (bio !== undefined) campos.bio = bio;
+    if (bio !== undefined) {
+      if (typeof bio !== 'string') {
+        return res.status(400).json({ erro: 'Bio deve ser um texto válido' });
+      }
+      campos.bio = bio.trim();
+    }
+
+    const update = {};
+    if (Object.keys(campos).length) update.$set = campos;
+    if (Object.keys(remover).length) update.$unset = remover;
+
+    if (!Object.keys(update).length) {
+      return res.status(400).json({ erro: 'Nenhum campo válido informado para atualização' });
+    }
 
     const aluno = await Aluno.findByIdAndUpdate(
       req.aluno.id,
-      { $set: campos },
-      { new: true }
+      update,
+      { new: true, runValidators: true }
     ).select('-senha');
 
+    if (!aluno) return res.status(404).json({ erro: 'Aluno não encontrado' });
     return res.json({ sucesso: true, dados: aluno });
   } catch (err) {
-    return res.status(500).json({ erro: 'Erro ao atualizar perfil' });
+    return tratarErroUpdate(res, err, 'Erro ao atualizar perfil');
   }
 }
 
@@ -50,34 +82,56 @@ async function updateMe(req, res) {
 async function addCurso(req, res) {
   try {
     const { nome, instituicao, previsao, dataInicio, origem, materias } = req.body;
-    if (!nome) return res.status(400).json({ erro: 'Nome do curso é obrigatório' });
+    if (typeof nome !== 'string' || !nome.trim()) {
+      return res.status(400).json({ erro: 'Nome do curso é obrigatório' });
+    }
+
+    const materiasNormalizadas = Array.isArray(materias)
+      ? materias
+          .filter(m => m && typeof m.nome === 'string' && m.nome.trim())
+          .map(m => ({
+            id: uuidv4(),
+            nome: m.nome.trim(),
+            status: 'não iniciada',
+            assuntos: Array.isArray(m.assuntos)
+              ? m.assuntos
+                  .map(a => ({
+                    titulo: typeof a === 'string' ? a.trim() : (typeof a?.titulo === 'string' ? a.titulo.trim() : ''),
+                    prioridade: typeof a === 'object' && a?.prioridade ? a.prioridade : 'média'
+                  }))
+                  .filter(a => a.titulo)
+                  .map(a => ({
+                    id: uuidv4(),
+                    titulo: a.titulo,
+                    status: 'não iniciado',
+                    prioridade: a.prioridade
+                  }))
+              : []
+          }))
+      : [];
 
     const curso = {
       id: uuidv4(),
       nome: nome.trim(),
-      instituicao,
-      previsao,
-      dataInicio: dataInicio || new Date().toISOString().split('T')[0], // ← data de início
+      instituicao: typeof instituicao === 'string' ? instituicao.trim() : undefined,
+      previsao: typeof previsao === 'string' ? previsao : undefined,
+      dataInicio: (typeof dataInicio === 'string' && dataInicio) || new Date().toISOString().split('T')[0],
       status: 'em andamento',
-      origem: origem || 'personalizado',
-      materias: (materias || []).map(m => ({
-        id: uuidv4(),
-        nome: m.nome,
-        status: 'não iniciada',
-        assuntos: (m.assuntos || []).map(a => ({
-          id: uuidv4(),
-          titulo: typeof a === 'string' ? a : a.titulo,
-          status: 'não iniciado',
-          prioridade: a.prioridade || 'média'
-        }))
-      }))
+      origem: origem === 'catalogo' ? 'catalogo' : 'personalizado',
+      materias: materiasNormalizadas
     };
 
-    await Aluno.findByIdAndUpdate(req.aluno.id, { $push: { cursos: curso } });
+    const atualizado = await Aluno.findByIdAndUpdate(
+      req.aluno.id,
+      { $push: { cursos: curso } },
+      { new: true, runValidators: true }
+    );
+    if (!atualizado) return res.status(404).json({ erro: 'Aluno não encontrado' });
+
     return res.status(201).json({ sucesso: true, dados: curso });
   } catch (err) {
     console.error('addCurso:', err);
-    return res.status(500).json({ erro: 'Erro ao adicionar curso' });
+    return tratarErroUpdate(res, err, 'Erro ao adicionar curso');
   }
 }
 
@@ -86,27 +140,35 @@ async function updateCurso(req, res) {
     const { cId } = req.params;
     const { nome, status, previsao, dataInicio, instituicao, nota_final, certificado_url, origem } = req.body;
 
-    // Só atualiza campos que foram enviados — nunca sobrescreve com undefined
     const campos = {};
-    if (nome            !== undefined) campos['cursos.$.nome']            = nome.trim();
+    if (nome !== undefined) {
+      if (typeof nome !== 'string' || !nome.trim()) {
+        return res.status(400).json({ erro: 'Nome do curso inválido' });
+      }
+      campos['cursos.$.nome'] = nome.trim();
+    }
     if (status          !== undefined) campos['cursos.$.status']          = status;
     if (previsao        !== undefined) campos['cursos.$.previsao']        = previsao;
     if (dataInicio      !== undefined) campos['cursos.$.dataInicio']      = dataInicio;
-    if (instituicao     !== undefined) campos['cursos.$.instituicao']     = instituicao;
+    if (instituicao     !== undefined && typeof instituicao === 'string') campos['cursos.$.instituicao'] = instituicao.trim();
     if (nota_final      !== undefined) campos['cursos.$.nota_final']      = nota_final;
-    if (certificado_url !== undefined) campos['cursos.$.certificado_url'] = certificado_url;
+    if (certificado_url !== undefined && typeof certificado_url === 'string') campos['cursos.$.certificado_url'] = certificado_url.trim();
     if (origem          !== undefined && origem !== 'catalogo') campos['cursos.$.origem'] = origem;
+
+    if (!Object.keys(campos).length) {
+      return res.status(400).json({ erro: 'Nenhum campo válido informado para atualização' });
+    }
 
     const resultado = await Aluno.findOneAndUpdate(
       { _id: req.aluno.id, 'cursos.id': cId },
       { $set: campos },
-      { new: true }
+      { new: true, runValidators: true }
     );
 
     if (!resultado) return res.status(404).json({ erro: 'Curso não encontrado' });
     return res.json({ sucesso: true, dados: resultado });
   } catch (err) {
-    return res.status(500).json({ erro: 'Erro ao atualizar curso' });
+    return tratarErroUpdate(res, err, 'Erro ao atualizar curso');
   }
 }
 
@@ -130,17 +192,22 @@ async function addMateria(req, res) {
   try {
     const { cId } = req.params;
     const { nome } = req.body;
-    if (!nome) return res.status(400).json({ erro: 'Nome da matéria é obrigatório' });
+    if (typeof nome !== 'string' || !nome.trim()) {
+      return res.status(400).json({ erro: 'Nome da matéria é obrigatório' });
+    }
 
     const materia = { id: uuidv4(), nome: nome.trim(), status: 'não iniciada', assuntos: [] };
 
-    await Aluno.findOneAndUpdate(
+    const resultado = await Aluno.findOneAndUpdate(
       { _id: req.aluno.id, 'cursos.id': cId },
-      { $push: { 'cursos.$.materias': materia } }
+      { $push: { 'cursos.$.materias': materia } },
+      { new: true, runValidators: true }
     );
+    if (!resultado) return res.status(404).json({ erro: 'Curso não encontrado' });
+
     return res.status(201).json({ sucesso: true, dados: materia });
   } catch (err) {
-    return res.status(500).json({ erro: 'Erro ao adicionar matéria' });
+    return tratarErroUpdate(res, err, 'Erro ao adicionar matéria');
   }
 }
 
@@ -149,19 +216,29 @@ async function updateMateria(req, res) {
     const { cId, mId } = req.params;
     const campos = {};
     const { nome, status } = req.body;
-    if (nome   !== undefined) campos['cursos.$[curso].materias.$[materia].nome']   = nome.trim();
+
+    if (nome !== undefined) {
+      if (typeof nome !== 'string' || !nome.trim()) {
+        return res.status(400).json({ erro: 'Nome da matéria inválido' });
+      }
+      campos['cursos.$[curso].materias.$[materia].nome'] = nome.trim();
+    }
     if (status !== undefined) campos['cursos.$[curso].materias.$[materia].status'] = status;
 
+    if (!Object.keys(campos).length) {
+      return res.status(400).json({ erro: 'Nenhum campo válido informado para atualização' });
+    }
+
     const resultado = await Aluno.findOneAndUpdate(
-      { _id: req.aluno.id },
+      { _id: req.aluno.id, cursos: { $elemMatch: { id: cId, 'materias.id': mId } } },
       { $set: campos },
-      { arrayFilters: [{ 'curso.id': cId }, { 'materia.id': mId }], new: true }
+      { arrayFilters: [{ 'curso.id': cId }, { 'materia.id': mId }], new: true, runValidators: true }
     );
 
     if (!resultado) return res.status(404).json({ erro: 'Matéria não encontrada' });
     return res.json({ sucesso: true, dados: resultado });
   } catch (err) {
-    return res.status(500).json({ erro: 'Erro ao atualizar matéria' });
+    return tratarErroUpdate(res, err, 'Erro ao atualizar matéria');
   }
 }
 
@@ -169,7 +246,7 @@ async function deleteMateria(req, res) {
   try {
     const { cId, mId } = req.params;
     const resultado = await Aluno.findOneAndUpdate(
-      { _id: req.aluno.id, 'cursos.id': cId, 'cursos.materias.id': mId },
+      { _id: req.aluno.id, cursos: { $elemMatch: { id: cId, 'materias.id': mId } } },
       { $pull: { 'cursos.$[curso].materias': { id: mId } } },
       { arrayFilters: [{ 'curso.id': cId }], new: false }
     );
@@ -186,7 +263,9 @@ async function addAssunto(req, res) {
   try {
     const { cId, mId } = req.params;
     const { titulo, prioridade } = req.body;
-    if (!titulo) return res.status(400).json({ erro: 'Título do assunto é obrigatório' });
+    if (typeof titulo !== 'string' || !titulo.trim()) {
+      return res.status(400).json({ erro: 'Título do assunto é obrigatório' });
+    }
 
     const assunto = {
       id: uuidv4(),
@@ -195,14 +274,16 @@ async function addAssunto(req, res) {
       prioridade: prioridade || 'média'
     };
 
-    await Aluno.findOneAndUpdate(
-      { _id: req.aluno.id },
+    const resultado = await Aluno.findOneAndUpdate(
+      { _id: req.aluno.id, cursos: { $elemMatch: { id: cId, 'materias.id': mId } } },
       { $push: { 'cursos.$[curso].materias.$[materia].assuntos': assunto } },
-      { arrayFilters: [{ 'curso.id': cId }, { 'materia.id': mId }] }
+      { arrayFilters: [{ 'curso.id': cId }, { 'materia.id': mId }], new: true, runValidators: true }
     );
+    if (!resultado) return res.status(404).json({ erro: 'Matéria não encontrada' });
+
     return res.status(201).json({ sucesso: true, dados: assunto });
   } catch (err) {
-    return res.status(500).json({ erro: 'Erro ao adicionar assunto' });
+    return tratarErroUpdate(res, err, 'Erro ao adicionar assunto');
   }
 }
 
@@ -213,17 +294,35 @@ async function updateAssunto(req, res) {
 
     const campos = {};
     const base = 'cursos.$[curso].materias.$[materia].assuntos.$[assunto]';
-    if (titulo    !== undefined) campos[`${base}.titulo`]     = titulo.trim();
-    if (status    !== undefined) campos[`${base}.status`]     = status;
-    if (prioridade!== undefined) campos[`${base}.prioridade`] = prioridade;
-    if (anotacao  !== undefined) campos[`${base}.anotacao`]   = anotacao.slice(0, 2000);
+    if (titulo !== undefined) {
+      if (typeof titulo !== 'string' || !titulo.trim()) {
+        return res.status(400).json({ erro: 'Título do assunto inválido' });
+      }
+      campos[`${base}.titulo`] = titulo.trim();
+    }
+    if (status     !== undefined) campos[`${base}.status`]     = status;
+    if (prioridade !== undefined) campos[`${base}.prioridade`] = prioridade;
+    if (anotacao   !== undefined) {
+      if (typeof anotacao !== 'string') {
+        return res.status(400).json({ erro: 'Anotação deve ser um texto válido' });
+      }
+      campos[`${base}.anotacao`] = anotacao.slice(0, 2000);
+    }
+
+    if (!Object.keys(campos).length) {
+      return res.status(400).json({ erro: 'Nenhum campo válido informado para atualização' });
+    }
 
     let aluno = await Aluno.findOneAndUpdate(
-      { _id: req.aluno.id },
+      {
+        _id: req.aluno.id,
+        cursos: { $elemMatch: { id: cId, materias: { $elemMatch: { id: mId, 'assuntos.id': aId } } } }
+      },
       { $set: campos },
       {
         arrayFilters: [{ 'curso.id': cId }, { 'materia.id': mId }, { 'assunto.id': aId }],
-        new: true
+        new: true,
+        runValidators: true
       }
     );
 
@@ -249,12 +348,30 @@ async function updateAssunto(req, res) {
           { arrayFilters: [{ 'curso.id': cId }, { 'materia.id': mId }], new: true }
         );
       }
+
+      const cursoAtualizado = aluno.cursos.find(c => c.id === cId);
+      const todosAssuntos   = cursoAtualizado ? cursoAtualizado.materias.flatMap(m => m.assuntos) : [];
+      if (todosAssuntos.length > 0) {
+        const todosConcluidos = todosAssuntos.every(a => a.status === 'concluído');
+        const algumIniciado   = todosAssuntos.some(a => a.status !== 'não iniciado');
+        const novoStatusCurso = todosConcluidos
+          ? 'concluído'
+          : (algumIniciado ? 'em andamento' : 'não iniciado');
+
+        if (novoStatusCurso !== cursoAtualizado.status) {
+          aluno = await Aluno.findOneAndUpdate(
+            { _id: req.aluno.id, 'cursos.id': cId },
+            { $set: { 'cursos.$.status': novoStatusCurso } },
+            { new: true }
+          );
+        }
+      }
     }
 
     return res.json({ sucesso: true, dados: aluno });
   } catch (err) {
     console.error('updateAssunto:', err);
-    return res.status(500).json({ erro: 'Erro ao atualizar assunto' });
+    return tratarErroUpdate(res, err, 'Erro ao atualizar assunto');
   }
 }
 
@@ -262,7 +379,10 @@ async function deleteAssunto(req, res) {
   try {
     const { cId, mId, aId } = req.params;
     const resultado = await Aluno.findOneAndUpdate(
-      { _id: req.aluno.id, 'cursos.id': cId },
+      {
+        _id: req.aluno.id,
+        cursos: { $elemMatch: { id: cId, materias: { $elemMatch: { id: mId, 'assuntos.id': aId } } } }
+      },
       { $pull: { 'cursos.$[curso].materias.$[materia].assuntos': { id: aId } } },
       { arrayFilters: [{ 'curso.id': cId }, { 'materia.id': mId }], new: false }
     );
