@@ -1,5 +1,5 @@
 function renderizarHeader(paginaAtiva = '') {
-  const nome = localStorage.getItem('hubNome') || '';
+  const nome = escaparHtml(localStorage.getItem('hubNome') || '');
 
   const header = `
     <header class="header">
