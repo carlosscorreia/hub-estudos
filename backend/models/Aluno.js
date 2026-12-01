@@ -35,7 +35,7 @@ const CursoSchema = new mongoose.Schema({
 // Nível 1 — Aluno (documento raiz)
 const AlunoSchema = new mongoose.Schema({
   nome: { type: String, required: true, maxlength: 100 },
-  email: { type: String, required: true, unique: true, lowercase: true, index: true },
+  email: { type: String, required: true, unique: true, lowercase: true },
   senha: { type: String, required: true, select: false },
   role: { type: String, enum: ['aluno', 'admin'], default: 'aluno' },
   linkedin: { type: String, maxlength: 200 },
