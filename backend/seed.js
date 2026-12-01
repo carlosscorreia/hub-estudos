@@ -55,29 +55,43 @@ const cursosSENAI = [
 ];
 
 async function seed() {
-  await conectarBanco();
+  if (process.env.NODE_ENV === 'production' && !process.argv.includes('--force')) {
+    console.error('Execução do seed bloqueada em produção. Use --force se for intencional.');
+    process.exit(1);
+  }
 
-  // Limpar dados anteriores
-  await Catalogo.deleteMany({});
-  await Aluno.deleteMany({ role: 'admin' });
-  console.log('🗑️  Dados anteriores removidos');
+  const adminEmail = process.env.ADMIN_SEED_EMAIL || 'admin@hubEstudos.com';
+  const adminSenha = process.env.ADMIN_SEED_PASSWORD;
+  if (!adminSenha) {
+    console.error('Defina ADMIN_SEED_PASSWORD no .env antes de executar o seed.');
+    process.exit(1);
+  }
 
-  // Inserir cursos
-  await Catalogo.insertMany(cursosSENAI);
-  console.log('📚 4 cursos SENAI inseridos no catálogo');
+  try {
+    await conectarBanco();
 
-  // Criar admin
-  const senhaHash = await bcrypt.hash('admin123', 10);
-  await Aluno.create({
-    nome: 'Administrador',
-    email: 'admin@hubEstudos.com',
-    senha: senhaHash,
-    role: 'admin'
-  });
-  console.log('👤 Admin criado — email: admin@hubEstudos.com | senha: admin123');
+    await Catalogo.deleteMany({ origem: 'sistema' });
+    await Aluno.deleteMany({ role: 'admin' });
+    console.log('Dados anteriores de sistema e admin removidos.');
 
-  await mongoose.disconnect();
-  console.log('✅ Seed concluído!');
+    await Catalogo.insertMany(cursosSENAI);
+    console.log('4 cursos SENAI inseridos no catálogo.');
+
+    const senhaHash = await bcrypt.hash(adminSenha, 10);
+    await Aluno.create({
+      nome: 'Administrador',
+      email: adminEmail,
+      senha: senhaHash,
+      role: 'admin'
+    });
+    console.log(`Admin criado para o e-mail: ${adminEmail}`);
+    console.log('Seed concluído com sucesso.');
+  } catch (err) {
+    console.error('Erro ao executar seed:', err.message);
+    process.exitCode = 1;
+  } finally {
+    await mongoose.disconnect();
+  }
 }
 
 seed();
