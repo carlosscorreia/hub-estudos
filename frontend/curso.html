@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Curso</title>
+    <link rel="icon" type="image/png" href="https://i.postimg.cc/YS2RcF96/6cfe78ff-8a46-4608-90fd-e8d59da454e3.png">
+    <link rel="stylesheet" href="css/style.css" />
+    <style>
+        .curso-topo {
+            background: var(--cor-fundo-card);
+            border: 1px solid var(--cor-borda);
+            border-left: 3px solid var(--cor-primaria);
+            border-radius: var(--radius-lg);
+            padding: 20px 24px;
+            margin-bottom: 28px;
+        }
+
+        .curso-topo__header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 10px;
+        }
+
+        .curso-topo__meta {
+            display: flex;
+            gap: 16px;
+            font-size: 0.82rem;
+            color: var(--cor-texto-sub);
+            flex-wrap: wrap;
+            margin-top: 6px;
+        }
+
+        /* ─── Indicador de status (substitui emoji) ─── */
+        .status-dot {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .status-dot--concluido {
+            background: var(--cor-primaria);
+        }
+
+        .status-dot--andamento {
+            background: var(--cor-aviso);
+            box-shadow: 0 0 0 2px rgba(245, 166, 35, 0.25);
+            animation: pulsar 1.8s ease-in-out infinite;
+        }
+
+        .status-dot--nao-iniciado {
+            background: transparent;
+            border: 2px solid var(--cor-borda);
+        }
+
+        @keyframes pulsar {
+
+            0%,
+            100% {
+                box-shadow: 0 0 0 2px rgba(245, 166, 35, 0.25);
+            }
+
+            50% {
+                box-shadow: 0 0 0 5px rgba(245, 166, 35, 0.08);
+            }
+        }
+
+        /* ─── Matérias ─── */
+        .materias-lista {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .materia-card {
+            background: var(--cor-fundo-card);
+            border: 1px solid var(--cor-borda);
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            transition: var(--trans);
+        }
+
+        .materia-card:hover {
+            border-color: rgba(0, 237, 100, 0.2);
+        }
+
+        .materia-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 18px;
+            cursor: pointer;
+            gap: 10px;
+        }
+
+        .materia-header__esq {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex: 1;
+        }
+
+        .materia-chevron {
+            font-size: 0.65rem;
+            color: var(--cor-texto-sub);
+            transition: transform 0.2s;
+            flex-shrink: 0;
+            user-select: none;
+        }
+
+        .materia-card.aberta .materia-chevron {
+            transform: rotate(90deg);
+        }
+
+        .materia-nome {
+            font-family: var(--fonte-display);
+            font-size: 0.88rem;
+        }
+
+        .materia-acoes {
+            display: flex;
+            gap: 6px;
+        }
+
+        .materia-corpo {
+            display: none;
+            border-top: 1px solid var(--cor-borda);
+            padding: 16px 18px;
+        }
+
+        .materia-card.aberta .materia-corpo {
+            display: block;
+        }
+
+        /* ─── Assuntos ─── */
+        .assuntos-lista {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+
+        .assunto-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 14px;
+            background: rgba(0, 0, 0, 0.15);
+            border-radius: var(--radius);
+            border: 1px solid transparent;
+            transition: var(--trans);
+        }
+
+        .assunto-item:hover {
+            border-color: var(--cor-borda);
+        }
+
+        .assunto-esq {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex: 1;
+            min-width: 0;
+        }
+
+        .assunto-titulo {
+            font-size: 0.875rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .assunto-badges {
+            display: flex;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+
+        .assunto-acoes {
+            display: flex;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+
+        .secao-header-mat {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px;
+        }
+
+        .btn-icone {
+            background: transparent;
+            border: 1px solid var(--cor-borda);
+            color: var(--cor-texto-sub);
+            border-radius: 6px;
+            width: 30px;
+            height: 30px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 0.75rem;
+            transition: var(--trans);
+        }
+
+        .btn-icone:hover {
+            border-color: var(--cor-primaria);
+            color: var(--cor-primaria);
+        }
+
+        .btn-icone--perigo:hover {
+            border-color: var(--cor-erro);
+            color: var(--cor-erro);
+        }
+    </style>
+</head>
+
+<body>
+
+    <script src="js/api.js"></script>
+    <script src="js/header.js"></script>
+
+    <div class="pagina">
+        <div class="container">
+
+            <div id="curso-topo" class="curso-topo" style="display:none">
+                <div class="curso-topo__header">
+                    <div>
+                        <a href="dashboard.html" class="txt-sub" style="font-size:0.78rem">
+                            &larr; Voltar ao dashboard
+                        </a>
+                        <h2 id="curso-nome" style="margin-top:6px"></h2>
+                        <div class="curso-topo__meta">
+                            <span id="curso-inst"></span>
+                            <span id="curso-inicio"></span>
+                            <span id="curso-prev"></span>
+                        </div>
+                    </div>
+                    <span id="curso-status-badge"></span>
+                </div>
+                <div class="progresso" style="margin-top:8px">
+                    <div class="progresso__info">
+                        <span>Progresso geral</span>
+                        <span id="curso-pct">0%</span>
+                    </div>
+                    <div class="progresso__barra">
+                        <div id="curso-fill" class="progresso__fill" style="width:0%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="secao-header">
+                <h3>Materias</h3>
+                <button class="btn btn-primario btn-sm" onclick="abrirModal('modal-add-materia')">+ Materia</button>
+            </div>
+
+            <div id="alerta-curso" class="alerta"></div>
+
+            <div id="loading-curso" class="carregando">
+                <div class="spinner"></div> Carregando curso...
+            </div>
+
+            <div id="materias-lista" class="materias-lista" style="display:none"></div>
+
+        </div>
+    </div>
+
+    <!-- Modal: Adicionar materia -->
+    <div id="modal-add-materia" class="modal-overlay">
+        <div class="modal">
+            <div class="modal__header">
+                <h3 class="modal__titulo">Nova Materia</h3>
+                <button class="modal__fechar" onclick="fecharModal('modal-add-materia')">x</button>
+            </div>
+            <div id="alerta-add-mat" class="alerta"></div>
+            <div class="campo">
+                <label>Nome da materia *</label>
+                <input type="text" id="am-nome" placeholder="Ex: Banco de Dados" />
+            </div>
+            <div class="modal__acoes">
+                <button class="btn btn-ghost" onclick="fecharModal('modal-add-materia')">Cancelar</button>
+                <button class="btn btn-primario" onclick="adicionarMateria()">Adicionar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Editar materia -->
+    <div id="modal-editar-materia" class="modal-overlay">
+        <div class="modal">
+            <div class="modal__header">
+                <h3 class="modal__titulo">Editar Materia</h3>
+                <button class="modal__fechar" onclick="fecharModal('modal-editar-materia')">x</button>
+            </div>
+            <div id="alerta-edit-mat" class="alerta"></div>
+            <div class="campo">
+                <label>Nome</label>
+                <input type="text" id="em-nome" />
+            </div>
+            <div class="campo">
+                <label>Status</label>
+                <select id="em-status">
+                    <option value="não iniciada">Nao iniciada</option>
+                    <option value="em andamento">Em andamento</option>
+                    <option value="concluída">Concluida</option>
+                </select>
+            </div>
+            <div class="modal__acoes">
+                <button class="btn btn-ghost" onclick="fecharModal('modal-editar-materia')">Cancelar</button>
+                <button class="btn btn-primario" onclick="salvarEdicaoMateria()">Salvar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Adicionar assunto -->
+    <div id="modal-add-assunto" class="modal-overlay">
+        <div class="modal">
+            <div class="modal__header">
+                <h3 class="modal__titulo">Novo Assunto</h3>
+                <button class="modal__fechar" onclick="fecharModal('modal-add-assunto')">x</button>
+            </div>
+            <div id="alerta-add-ass" class="alerta"></div>
+            <div class="campo">
+                <label>Titulo *</label>
+                <input type="text" id="aa-titulo" placeholder="Ex: MongoDB Aggregation" />
+            </div>
+            <div class="campo">
+                <label>Prioridade</label>
+                <select id="aa-prioridade">
+                    <option value="baixa">Baixa</option>
+                    <option value="média" selected>Media</option>
+                    <option value="alta">Alta</option>
+                </select>
+            </div>
+            <div class="modal__acoes">
+                <button class="btn btn-ghost" onclick="fecharModal('modal-add-assunto')">Cancelar</button>
+                <button class="btn btn-primario" onclick="adicionarAssunto()">Adicionar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Editar assunto -->
+    <div id="modal-editar-assunto" class="modal-overlay">
+        <div class="modal" style="max-width:520px">
+            <div class="modal__header">
+                <h3 class="modal__titulo">Editar Assunto</h3>
+                <button class="modal__fechar" onclick="fecharModal('modal-editar-assunto')">x</button>
+            </div>
+            <div id="alerta-edit-ass" class="alerta"></div>
+            <div class="campo">
+                <label>Titulo</label>
+                <input type="text" id="ea-titulo" />
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                <div class="campo mb-0">
+                    <label>Status</label>
+                    <select id="ea-status">
+                        <option value="não iniciado">Nao iniciado</option>
+                        <option value="em andamento">Em andamento</option>
+                        <option value="concluído">Concluido</option>
+                    </select>
+                </div>
+                <div class="campo mb-0">
+                    <label>Prioridade</label>
+                    <select id="ea-prioridade">
+                        <option value="baixa">Baixa</option>
+                        <option value="média">Media</option>
+                        <option value="alta">Alta</option>
+                    </select>
+                </div>
+            </div>
+            <div class="campo" style="margin-top:14px">
+                <label>Anotacao <span style="font-weight:400;text-transform:none;color:var(--cor-texto-sub)">(opcional
+                        max. 2000 caracteres)</span></label>
+                <textarea id="ea-anotacao" rows="4" placeholder="Escreva suas anotacoes sobre este assunto..."
+                    style="resize:vertical;font-size:0.875rem"></textarea>
+                <div style="text-align:right;font-size:0.72rem;color:var(--cor-texto-sub);margin-top:4px">
+                    <span id="ea-anotacao-count">0</span>/2000
+                </div>
+            </div>
+            <div class="modal__acoes">
+                <button class="btn btn-ghost" onclick="fecharModal('modal-editar-assunto')">Cancelar</button>
+                <button class="btn btn-primario" onclick="salvarEdicaoAssunto()">Salvar</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script src="js/header.js"></script>
+    <script src="js/curso.js"></script>
+    <script>
+        if (!protegerRota()) throw new Error('sem token');
+        renderizarHeader('dashboard');
+        // Adicionar span para data de inicio no topo do curso
+        carregarCurso();
+    </script>
+</body>
+
+</html>
