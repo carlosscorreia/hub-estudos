@@ -119,10 +119,6 @@ function formatarData(iso) {
   return Number.isNaN(data.getTime()) ? String(iso) : data.toLocaleDateString('pt-BR');
 }
 
-function escapar(str) {
-  return (str || '').replace(/'/g, "\\'");
-}
-
 // ─── Exportar progresso como texto ───────────────────────
 function exportarProgresso(aluno) {
   const linhas = [];
