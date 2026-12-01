@@ -17,11 +17,11 @@ async function carregarDashboard() {
 
 // ─── Boas-vindas ──────────────────────────────────────────
 function renderizarBV() {
-  document.getElementById('nome-aluno').textContent = `Ola, ${dadosAluno.nome}!`;
+  document.getElementById('nome-aluno').textContent = `Olá, ${dadosAluno.nome}!`;
   const total = dadosAluno.cursos.length;
   document.getElementById('subtitulo-bv').textContent = total === 0
-    ? 'Voce ainda nao tem cursos. Adicione um para comecar!'
-    : `Voce tem ${total} curso${total > 1 ? 's' : ''} cadastrado${total > 1 ? 's' : ''}.`;
+    ? 'Você ainda não tem cursos. Adicione um para começar!'
+    : `Você tem ${total} curso${total > 1 ? 's' : ''} cadastrado${total > 1 ? 's' : ''}.`;
 }
 
 // ─── Estatísticas ─────────────────────────────────────────
@@ -93,7 +93,7 @@ function renderizarCursos(cursos) {
   if (cursos.length === 0 && termoBusca) {
     lista.innerHTML = `
       <div style="text-align:center;padding:40px;color:var(--cor-texto-sub);grid-column:1/-1">
-        <p>Nenhum curso encontrado para "<strong style="color:var(--cor-texto)">${termoBusca}</strong>".</p>
+        <p>Nenhum curso encontrado para "<strong style="color:var(--cor-texto)">${escaparHtml(termoBusca)}</strong>".</p>
       </div>`;
     return;
   }
@@ -111,16 +111,17 @@ function renderizarCursos(cursos) {
 
   lista.innerHTML = cursos.map(curso => {
     const pct = calcularProgresso(curso);
+    const idSeguro = escaparHtml(curso.id);
     return `
-      <div class="curso-card" onclick="irParaCurso('${curso.id}')">
+      <div class="curso-card" onclick="irParaCurso('${idSeguro}')">
         <div class="curso-card__header">
-          <span class="curso-card__nome">${curso.nome}</span>
+          <span class="curso-card__nome">${escaparHtml(curso.nome)}</span>
           ${badgeStatus(curso.status)}
         </div>
         <p class="curso-card__inst">
-          ${curso.instituicao || 'Instituicao nao informada'}
-          ${curso.dataInicio  ? ' &middot; Inicio: ' + formatarData(curso.dataInicio) : ''}
-          ${curso.previsao    ? ' &middot; Termino: ' + formatarData(curso.previsao) : ''}
+          ${escaparHtml(curso.instituicao || 'Instituição não informada')}
+          ${curso.dataInicio  ? ' &middot; Início: ' + escaparHtml(formatarData(curso.dataInicio)) : ''}
+          ${curso.previsao    ? ' &middot; Término: ' + escaparHtml(formatarData(curso.previsao)) : ''}
         </p>
         <div class="progresso">
           <div class="progresso__info">
@@ -131,9 +132,9 @@ function renderizarCursos(cursos) {
           </div>
         </div>
         <div class="curso-card__footer" onclick="event.stopPropagation()">
-          <button class="btn btn-primario btn-sm" onclick="irParaCurso('${curso.id}')">Abrir</button>
+          <button class="btn btn-primario btn-sm" onclick="irParaCurso('${idSeguro}')">Abrir</button>
           <button class="btn btn-secundario btn-sm"
-            onclick="confirmarDeletar('${curso.id}','${escapar(curso.nome)}')">Remover</button>
+            onclick="confirmarDeletar('${idSeguro}')">Remover</button>
         </div>
       </div>`;
   }).join('');
@@ -149,9 +150,19 @@ function preencherFormPerfil() {
 }
 
 async function salvarPerfil() {
-  const linkedin          = document.getElementById('perf-linkedin').value.trim();
-  const meta_horas_semana = parseInt(document.getElementById('perf-horas').value) || undefined;
-  const bio               = document.getElementById('perf-bio').value.trim();
+  const linkedin   = document.getElementById('perf-linkedin').value.trim();
+  const horasValor = document.getElementById('perf-horas').value.trim();
+  const bio        = document.getElementById('perf-bio').value.trim();
+
+  let meta_horas_semana = null;
+  if (horasValor !== '') {
+    const horas = Number(horasValor);
+    if (!Number.isInteger(horas) || horas < 1 || horas > 168) {
+      mostrarAlerta('alerta-perfil', 'A meta semanal deve ser um número inteiro entre 1 e 168.');
+      return;
+    }
+    meta_horas_semana = horas;
+  }
 
   try {
     await apiFetch('/api/alunos/me', 'PUT', { linkedin, meta_horas_semana, bio });
@@ -170,7 +181,7 @@ async function criarCursoPersonalizado() {
   const previsao   = document.getElementById('nc-prev').value;
   const dataInicio = document.getElementById('nc-inicio').value;
 
-  if (!nome) { mostrarAlerta('alerta-novo-curso', 'Nome do curso e obrigatorio.'); return; }
+  if (!nome) { mostrarAlerta('alerta-novo-curso', 'Nome do curso é obrigatório.'); return; }
 
   try {
     await apiFetch('/api/alunos/me/cursos', 'POST',
@@ -186,8 +197,10 @@ async function criarCursoPersonalizado() {
 }
 
 // ─── Deletar curso ────────────────────────────────────────
-async function confirmarDeletar(cId, nome) {
-  if (!confirm(`Remover o curso "${nome}"? Esta acao nao pode ser desfeita.`)) return;
+async function confirmarDeletar(cId) {
+  const curso = dadosAluno?.cursos.find(c => c.id === cId);
+  const nome  = curso ? curso.nome : 'este curso';
+  if (!confirm(`Remover o curso "${nome}"? Esta ação não pode ser desfeita.`)) return;
   try {
     await apiFetch(`/api/alunos/me/cursos/${cId}`, 'DELETE');
     await carregarDashboard();
