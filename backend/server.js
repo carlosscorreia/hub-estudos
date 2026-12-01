@@ -12,23 +12,27 @@ const app = express();
 
 app.set('trust proxy', 1);
 
-const origens = [
+const origensPadrao = [
   "http://localhost:5500",
   "http://127.0.0.1:5500",
   "http://localhost:3000",
-  "https://hub-estudo.vercel.app", // vc vai usar quando gerar link vercel
+  "https://hub-estudo.vercel.app",
 ];
 
+const origensPermitidas = process.env.CORS_ORIGINS
+  ? process.env.CORS_ORIGINS.split(",").map(o => o.trim()).filter(Boolean)
+  : origensPadrao;
+
 // Middlewares globais
-
-
 app.use(
   cors({
     origin: function (origin, callback) {
-      if (!origin || origens.includes(origin)) {
+      if (!origin || origensPermitidas.includes(origin)) {
         callback(null, true);
       } else {
-        callback(new Error("Origem nao permitida pelo CORS"));
+        const erroCors = new Error("Origem não permitida pelo CORS");
+        erroCors.status = 403;
+        callback(erroCors);
       }
     },
     credentials: true,
@@ -42,7 +46,7 @@ app.use("/api/alunos", verificarToken, alunoRoutes);
 app.use("/api/catalogo", catalogoRoutes);
 app.use("/api/admin", verificarAdmin, adminRoutes);
 
-// cheque de saúde
+// Verificação de saúde
 app.get("/health", (req, res) => {
   res.json({ status: "ok", mensagem: "Hub de Estudos rodando!" });
 });
@@ -54,6 +58,9 @@ app.use((req, res) => {
 
 // Erro interno
 app.use((err, req, res, next) => {
+  if (err.status === 403) {
+    return res.status(403).json({ erro: err.message });
+  }
   console.error(err.stack);
   res.status(500).json({ erro: "Erro interno do servidor" });
 });
