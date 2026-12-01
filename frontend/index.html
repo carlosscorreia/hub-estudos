@@ -14,7 +14,7 @@
 
   <div class="container" id="container">
 
-    <!-- ─── Formulario: Cadastro ──────────────────────── -->
+    <!-- ─── Formulário: Cadastro ──────────────────────── -->
     <div class="form-container sign-up">
       <form onsubmit="return false">
         <p class="form-titulo">Criar conta</p>
@@ -24,20 +24,20 @@
 
         <input type="text" id="cad-nome" placeholder="Nome completo" autocomplete="name" />
         <input type="email" id="cad-email" placeholder="E-mail" autocomplete="email" />
-        <input type="password" id="cad-senha" placeholder="Senha (minimo 6 caracteres)" autocomplete="new-password" />
+        <input type="password" id="cad-senha" placeholder="Senha (mínimo 6 caracteres)" autocomplete="new-password" />
 
-        <button class="btn-form" onclick="fazerCadastro()">Cadastrar</button>
+        <button type="button" class="btn-form" onclick="fazerCadastro()">Cadastrar</button>
 
         <p class="troca-mobile">
-          Ja tem conta?
-          <button onclick="document.getElementById('container').classList.remove('active')">
+          Já tem conta?
+          <button type="button" onclick="document.getElementById('container').classList.remove('active')">
             Entrar
           </button>
         </p>
       </form>
     </div>
 
-    <!-- ─── Formulario: Login ─────────────────────────── -->
+    <!-- ─── Formulário: Login ─────────────────────────── -->
     <div class="form-container sign-in">
       <form onsubmit="return false">
         <p class="form-titulo">Bem-vindo de volta</p>
@@ -48,35 +48,35 @@
         <input type="email" id="login-email" placeholder="E-mail" autocomplete="email" />
         <input type="password" id="login-senha" placeholder="Senha" autocomplete="current-password" />
 
-        <button class="btn-form" onclick="fazerLogin()">Entrar</button>
+        <button type="button" class="btn-form" onclick="fazerLogin()">Entrar</button>
 
         <p class="troca-mobile" style="margin-top:14px">
-          Nao tem conta?
-          <button onclick="document.getElementById('container').classList.add('active')">
+          Não tem conta?
+          <button type="button" onclick="document.getElementById('container').classList.add('active')">
             Cadastrar
           </button>
         </p>
       </form>
     </div>
 
-    <!-- ─── Painel deslizante (mecanica da tela antiga) ── -->
+    <!-- ─── Painel deslizante ─────────────────────────── -->
     <div class="toggle-container">
       <div class="toggle">
 
-        <!-- Painel esquerdo: aparece quando cadastro esta ativo -->
+        <!-- Painel esquerdo: aparece quando cadastro está ativo -->
         <div class="toggle-panel toggle-left">
           <div class="toggle-logo">Hub<span> de Estudos</span></div>
-          <h2>Ja tem uma conta?</h2>
+          <h2>Já tem uma conta?</h2>
           <p>Entre com seus dados e continue organizando seus estudos.</p>
-          <button class="btn-toggle" id="btn-login">Entrar</button>
+          <button type="button" class="btn-toggle" id="btn-login">Entrar</button>
         </div>
 
         <!-- Painel direito: aparece na tela de login -->
         <div class="toggle-panel toggle-right">
           <div class="toggle-logo">Hub<span> de Estudos</span></div>
-          <h2>Ainda nao tem conta?</h2>
-          <p>Cadastre-se e comece a organizar seus cursos, materias e assuntos.</p>
-          <button class="btn-toggle" id="btn-register">Cadastrar</button>
+          <h2>Ainda não tem conta?</h2>
+          <p>Cadastre-se e comece a organizar seus cursos, matérias e assuntos.</p>
+          <button type="button" class="btn-toggle" id="btn-register">Cadastrar</button>
         </div>
 
       </div>
