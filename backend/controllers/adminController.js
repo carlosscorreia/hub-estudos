@@ -1,11 +1,12 @@
+const mongoose = require('mongoose');
 const Aluno = require('../models/Aluno');
 const Catalogo = require('../models/Catalogo');
 
-// GET /api/admin/alunos — Tarefa 35 — listagem com paginação
+// GET /api/admin/alunos — listagem com paginação
 async function listarAlunos(req, res) {
   try {
-    const page  = parseInt(req.query.page)  || 1;
-    const limit = parseInt(req.query.limit) || 20;
+    const page  = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 20));
     const skip  = (page - 1) * limit;
 
     const [alunos, total] = await Promise.all([
@@ -30,9 +31,12 @@ async function listarAlunos(req, res) {
   }
 }
 
-// GET /api/admin/alunos/:id — Tarefa 36 — dados completos de um aluno
+// GET /api/admin/alunos/:id — dados completos de um aluno
 async function verAluno(req, res) {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ erro: 'ID de aluno inválido' });
+    }
     const aluno = await Aluno.findById(req.params.id).select('-senha');
     if (!aluno) return res.status(404).json({ erro: 'Aluno não encontrado' });
     return res.json({ sucesso: true, dados: aluno });
@@ -41,9 +45,12 @@ async function verAluno(req, res) {
   }
 }
 
-// DELETE /api/admin/alunos/:id — Tarefa 37
+// DELETE /api/admin/alunos/:id
 async function deletarAluno(req, res) {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ erro: 'ID de aluno inválido' });
+    }
     const aluno = await Aluno.findById(req.params.id);
     if (!aluno) return res.status(404).json({ erro: 'Aluno não encontrado' });
     if (aluno.role === 'admin')
@@ -55,7 +62,7 @@ async function deletarAluno(req, res) {
   }
 }
 
-// GET /api/admin/dashboard — Tarefa 38 — totais do sistema
+// GET /api/admin/dashboard — totais do sistema
 async function dashboard(req, res) {
   try {
     const [alunos, pendentes] = await Promise.all([
@@ -72,7 +79,7 @@ async function dashboard(req, res) {
       for (const curso of aluno.cursos) {
         for (const materia of curso.materias) {
           for (const assunto of materia.assuntos) {
-          if (assunto.status === 'concluído') totalAssuntosConcluidos++;
+            if (assunto.status === 'concluído') totalAssuntosConcluidos++;
           }
         }
       }
@@ -162,7 +169,7 @@ async function listarAssuntosConcluidos(req, res) {
 
     return res.json({ sucesso: true, dados: concluidos });
   } catch (err) {
-    return res.status(500).json({ erro: 'Erro ao listar assuntos concluidos' });
+    return res.status(500).json({ erro: 'Erro ao listar assuntos concluídos' });
   }
 }
 
