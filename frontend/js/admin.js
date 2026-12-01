@@ -2,6 +2,7 @@ let paginaAtual  = 1;
 let totalPaginas = 1;
 let alunoAtual   = null;
 let secaoAtiva   = null;
+let alunosPagina = [];
 
 // ─── Init ─────────────────────────────────────────────────
 document.getElementById('nome-admin').textContent =
@@ -65,10 +66,12 @@ async function carregarAlunos(pagina) {
   try {
     const res               = await apiFetch(`/api/admin/alunos?page=${pagina}&limit=20`);
     const { dados, paginacao } = res;
+    alunosPagina = dados;
 
     totalPaginas = paginacao.totalPaginas;
+    const totalPagExibicao = Math.max(1, totalPaginas);
     document.getElementById('pag-info').textContent =
-      `Pagina ${paginacao.paginaAtual} de ${totalPaginas} · ${paginacao.totalAlunos} alunos`;
+      `Página ${paginacao.paginaAtual} de ${totalPagExibicao} · ${paginacao.totalAlunos} alunos`;
     document.getElementById('btn-anterior').disabled = pagina <= 1;
     document.getElementById('btn-proximo').disabled  = pagina >= totalPaginas;
 
@@ -79,21 +82,24 @@ async function carregarAlunos(pagina) {
       return;
     }
 
-    corpo.innerHTML = dados.map(a => `
+    corpo.innerHTML = dados.map(a => {
+      const idSeguro = escaparHtml(a._id);
+      return `
       <tr>
-        <td style="font-weight:500">${a.nome}</td>
-        <td style="color:var(--cor-texto-sub)">${a.email}</td>
+        <td style="font-weight:500">${escaparHtml(a.nome)}</td>
+        <td style="color:var(--cor-texto-sub)">${escaparHtml(a.email)}</td>
         <td>${a.cursos.length} curso${a.cursos.length !== 1 ? 's' : ''}</td>
-        <td style="color:var(--cor-texto-sub)">${formatarData(a.criadoEm)}</td>
+        <td style="color:var(--cor-texto-sub)">${escaparHtml(formatarData(a.criadoEm))}</td>
         <td>
           <div style="display:flex;gap:6px">
             <button class="btn btn-secundario btn-sm"
-              onclick="verAluno('${a._id}')">Ver</button>
+              onclick="verAluno('${idSeguro}')">Ver</button>
             <button class="btn btn-perigo btn-sm"
-              onclick="confirmarDelete('${a._id}','${escapar(a.nome)}')">Remover</button>
+              onclick="confirmarDeletePorId('${idSeguro}')">Remover</button>
           </div>
         </td>
-      </tr>`).join('');
+      </tr>`;
+    }).join('');
   } catch (err) {
     mostrarAlerta('alerta-admin', 'Erro ao listar alunos: ' + err.message);
   }
@@ -121,11 +127,11 @@ async function verAluno(id) {
 
     document.getElementById('det-nome').textContent = aluno.nome;
     document.getElementById('det-campos').innerHTML = `
-      <div class="aluno-detalhe__campo">E-mail: <span>${aluno.email}</span></div>
-      <div class="aluno-detalhe__campo">Cadastro: <span>${formatarData(aluno.criadoEm)}</span></div>
-      ${aluno.linkedin        ? `<div class="aluno-detalhe__campo">LinkedIn: <span>${aluno.linkedin}</span></div>` : ''}
-      ${aluno.meta_horas_semana ? `<div class="aluno-detalhe__campo">Meta semanal: <span>${aluno.meta_horas_semana}h</span></div>` : ''}
-      ${aluno.bio             ? `<div class="aluno-detalhe__campo">Bio: <span>${aluno.bio}</span></div>` : ''}`;
+      <div class="aluno-detalhe__campo">E-mail: <span>${escaparHtml(aluno.email)}</span></div>
+      <div class="aluno-detalhe__campo">Cadastro: <span>${escaparHtml(formatarData(aluno.criadoEm))}</span></div>
+      ${aluno.linkedin        ? `<div class="aluno-detalhe__campo">LinkedIn: <span>${escaparHtml(aluno.linkedin)}</span></div>` : ''}
+      ${aluno.meta_horas_semana ? `<div class="aluno-detalhe__campo">Meta semanal: <span>${escaparHtml(aluno.meta_horas_semana)}h</span></div>` : ''}
+      ${aluno.bio             ? `<div class="aluno-detalhe__campo">Bio: <span>${escaparHtml(aluno.bio)}</span></div>` : ''}`;
 
     document.getElementById('det-cursos').innerHTML = !aluno.cursos.length
       ? `<p class="txt-sub" style="margin-top:12px;font-size:0.85rem">Sem cursos cadastrados.</p>`
@@ -134,18 +140,18 @@ async function verAluno(id) {
           return `
             <div class="arvore-curso">
               <div class="arvore-curso__nome">
-                ${c.nome} ${badgeStatus(c.status)}
+                ${escaparHtml(c.nome)} ${badgeStatus(c.status)}
                 <span class="txt-sub" style="font-size:0.78rem">(${pct}%)</span>
               </div>
               ${c.materias.map(m => `
                 <div class="arvore-materia">
                   <div class="arvore-materia__nome">
-                    &mdash; ${m.nome} ${badgeStatus(m.status)}
+                    &mdash; ${escaparHtml(m.nome)} ${badgeStatus(m.status)}
                   </div>
                   <div class="arvore-assuntos">
                     ${m.assuntos.map(a =>
                       `<span class="arvore-assunto">
-                        ${a.status === 'concluído' ? '[ok]' : '[  ]'} ${a.titulo}
+                        ${a.status === 'concluído' ? '[ok]' : '[  ]'} ${escaparHtml(a.titulo)}
                       </span>`
                     ).join('')}
                   </div>
@@ -163,6 +169,11 @@ function fecharDetalhe() {
 }
 
 // ─── Deletar aluno ────────────────────────────────────────
+function confirmarDeletePorId(id) {
+  const encontrado = alunosPagina.find(a => a._id === id);
+  confirmarDelete(id, encontrado ? encontrado.nome : 'aluno');
+}
+
 function confirmarDelete(id, nome) {
   alunoAtual = { _id: id, nome };
   document.getElementById('msg-confirmar-delete').textContent =
@@ -210,18 +221,18 @@ async function carregarTodosCursos() {
 
     corpo.innerHTML = cursos.map(c => `
       <tr>
-        <td style="font-weight:500">${c.nome}</td>
+        <td style="font-weight:500">${escaparHtml(c.nome)}</td>
         <td>
-          <div style="font-weight:500;font-size:0.875rem">${c.alunoNome}</div>
-          <div style="font-size:0.78rem;color:var(--cor-texto-sub)">${c.alunoEmail}</div>
+          <div style="font-weight:500;font-size:0.875rem">${escaparHtml(c.alunoNome)}</div>
+          <div style="font-size:0.78rem;color:var(--cor-texto-sub)">${escaparHtml(c.alunoEmail)}</div>
         </td>
         <td>${badgeStatus(c.status)}</td>
         <td>
           <div class="progresso-mini">
             <div class="progresso-mini__barra">
-              <div class="progresso-mini__fill" style="width:${c.progresso}%"></div>
+              <div class="progresso-mini__fill" style="width:${Number(c.progresso) || 0}%"></div>
             </div>
-            <span class="progresso-mini__pct">${c.progresso}%</span>
+            <span class="progresso-mini__pct">${Number(c.progresso) || 0}%</span>
           </div>
         </td>
       </tr>`).join('');
@@ -244,18 +255,18 @@ async function carregarConcluidos() {
     if (!lista.length) {
       corpo.innerHTML = `<tr><td colspan="5"
         style="text-align:center;padding:32px;color:var(--cor-texto-sub)">
-        Nenhum assunto concluido ainda.</td></tr>`;
+        Nenhum assunto concluído ainda.</td></tr>`;
       return;
     }
 
     corpo.innerHTML = lista.map(a => `
       <tr>
-        <td style="font-weight:500">${a.titulo}</td>
-        <td style="color:var(--cor-texto-sub)">${a.materia}</td>
-        <td style="color:var(--cor-texto-sub)">${a.curso}</td>
+        <td style="font-weight:500">${escaparHtml(a.titulo)}</td>
+        <td style="color:var(--cor-texto-sub)">${escaparHtml(a.materia)}</td>
+        <td style="color:var(--cor-texto-sub)">${escaparHtml(a.curso)}</td>
         <td>
-          <div style="font-weight:500;font-size:0.875rem">${a.alunoNome}</div>
-          <div style="font-size:0.78rem;color:var(--cor-texto-sub)">${a.alunoEmail}</div>
+          <div style="font-weight:500;font-size:0.875rem">${escaparHtml(a.alunoNome)}</div>
+          <div style="font-size:0.78rem;color:var(--cor-texto-sub)">${escaparHtml(a.alunoEmail)}</div>
         </td>
         <td>${badgePrioridade(a.prioridade)}</td>
       </tr>`).join('');
@@ -265,6 +276,15 @@ async function carregarConcluidos() {
 }
 
 // ─── Pendentes ────────────────────────────────────────────
+function renderizarPendentesVazio(lista) {
+  lista.innerHTML = `
+    <div style="text-align:center;padding:32px;color:var(--cor-texto-sub);
+                background:var(--cor-fundo-card);border:1px dashed var(--cor-borda);
+                border-radius:12px;font-size:0.875rem">
+      Nenhum curso aguardando aprovação.
+    </div>`;
+}
+
 async function carregarPendentes() {
   const lista = document.getElementById('lista-pendentes');
   lista.innerHTML = `<div class="carregando">
@@ -275,28 +295,26 @@ async function carregarPendentes() {
     const pendentes = res.dados;
 
     if (!pendentes.length) {
-      lista.innerHTML = `
-        <div style="text-align:center;padding:32px;color:var(--cor-texto-sub);
-                    background:var(--cor-fundo-card);border:1px dashed var(--cor-borda);
-                    border-radius:12px;font-size:0.875rem">
-          Nenhum curso aguardando aprovacao.
-        </div>`;
+      renderizarPendentesVazio(lista);
       return;
     }
 
-    lista.innerHTML = pendentes.map(c => `
-      <div class="pendente-card" id="pend-${c._id}">
+    lista.innerHTML = pendentes.map(c => {
+      const idSeguro = escaparHtml(c._id);
+      return `
+      <div class="pendente-card" id="pend-${idSeguro}">
         <div class="pendente-card__info">
-          <div class="pendente-card__nome">${c.nome}</div>
+          <div class="pendente-card__nome">${escaparHtml(c.nome)}</div>
           <div style="font-size:0.78rem;color:var(--cor-texto-sub);margin-top:4px">
-            Materias: ${(c.materias || []).map(m =>
-              `${m.nome} (${(m.assuntos || []).length} assuntos)`
+            Matérias: ${(c.materias || []).map(m =>
+              `${escaparHtml(m.nome)} (${(m.assuntos || []).length} assuntos)`
             ).join(' · ')}
           </div>
         </div>
         <button class="btn btn-primario btn-sm"
-          onclick="aprovarCurso('${c._id}')">Aprovar</button>
-      </div>`).join('');
+          onclick="aprovarCurso('${idSeguro}')">Aprovar</button>
+      </div>`;
+    }).join('');
   } catch (err) {
     mostrarAlerta('alerta-admin', 'Erro ao carregar pendentes: ' + err.message);
   }
@@ -305,20 +323,14 @@ async function carregarPendentes() {
 async function aprovarCurso(id) {
   try {
     await apiFetch(`/api/catalogo/${id}/aprovar`, 'PUT');
-    document.getElementById(`pend-${id}`).remove();
-    mostrarAlerta('alerta-admin', 'Curso aprovado e publicado no catalogo!', 'sucesso');
+    document.getElementById(`pend-${id}`)?.remove();
+    const lista = document.getElementById('lista-pendentes');
+    if (lista && !lista.querySelector('.pendente-card')) {
+      renderizarPendentesVazio(lista);
+    }
+    mostrarAlerta('alerta-admin', 'Curso aprovado e publicado no catálogo!', 'sucesso');
     carregarDashboard();
   } catch (err) {
     mostrarAlerta('alerta-admin', 'Erro ao aprovar: ' + err.message);
   }
-}
-
-// ─── Utils ────────────────────────────────────────────────
-function formatarData(iso) {
-  if (!iso) return '—';
-  return new Date(iso).toLocaleDateString('pt-BR');
-}
-
-function escapar(str) {
-  return (str || '').replace(/'/g, "\\'");
 }
