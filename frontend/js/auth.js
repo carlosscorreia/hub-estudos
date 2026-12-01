@@ -11,14 +11,15 @@ const btnLogin    = document.getElementById('btn-login');
   }
 })();
 
-// Alternância de painel (mecânica da tela original)
+// Alternância de painel
 btnRegister.onclick = () => container.classList.add('active');
 btnLogin.onclick    = () => container.classList.remove('active');
 
-// Enter dispara o botão correto
+// Enter dentro de um formulário dispara apenas a ação daquele formulário
 document.addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
-  container.classList.contains('active') ? fazerCadastro() : fazerLogin();
+  if (e.target.closest('.sign-up')) fazerCadastro();
+  else if (e.target.closest('.sign-in')) fazerLogin();
 });
 
 // ─── Alerta inline ────────────────────────────────────────
@@ -72,6 +73,16 @@ async function fazerCadastro() {
     return;
   }
 
+  if (nome.length < 2) {
+    exibirAlerta('alerta-cadastro', 'O nome deve ter pelo menos 2 caracteres.');
+    return;
+  }
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    exibirAlerta('alerta-cadastro', 'Informe um e-mail válido.');
+    return;
+  }
+
   if (senha.length < 6) {
     exibirAlerta('alerta-cadastro', 'A senha precisa ter pelo menos 6 caracteres.');
     return;
@@ -82,7 +93,7 @@ async function fazerCadastro() {
 
   try {
     await apiFetch('/api/auth/register', 'POST', { nome, email, senha });
-    exibirAlerta('alerta-cadastro', 'Conta criada! Faca login.', 'sucesso');
+    exibirAlerta('alerta-cadastro', 'Conta criada! Faça login.', 'sucesso');
 
     setTimeout(() => {
       container.classList.remove('active');
