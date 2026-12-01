@@ -1,4 +1,7 @@
-const BASE_URL = 'https://hub-estudo-api.onrender.com';
+const eAmbienteLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+const BASE_URL = eAmbienteLocal
+  ? 'http://localhost:3000'
+  : 'https://hub-estudo-api.onrender.com';
 
 function getToken() {
   return localStorage.getItem('hubToken');
@@ -28,7 +31,6 @@ async function apiFetch(rota, metodo = 'GET', body = null) {
 
   const resposta = await fetch(`${BASE_URL}${rota}`, opcoes);
 
-  // ← corrigido: lança erro para interromper o chamador antes do redirect
   if (resposta.status === 401) {
     localStorage.removeItem('hubToken');
     localStorage.removeItem('hubNome');
@@ -66,6 +68,15 @@ function calcularProgresso(curso) {
   return Math.round(assuntos.filter(a => a.status === 'concluído').length / assuntos.length * 100);
 }
 
+function escaparHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 // ─── Badges ──────────────────────────────────────────────
 function badgeStatus(status) {
   const mapa = {
@@ -75,11 +86,16 @@ function badgeStatus(status) {
     'não iniciado': 'nao-iniciado',
     'não iniciada': 'nao-iniciado'
   };
-  return `<span class="badge badge-${mapa[status] || 'nao-iniciado'}">${status}</span>`;
+  return `<span class="badge badge-${mapa[status] || 'nao-iniciado'}">${escaparHtml(status)}</span>`;
 }
 
 function badgePrioridade(p) {
-  return `<span class="badge badge-${p}">${p}</span>`;
+  const mapa = {
+    'alta':  'alta',
+    'média': 'media',
+    'baixa': 'baixa'
+  };
+  return `<span class="badge badge-${mapa[p] || 'media'}">${escaparHtml(p)}</span>`;
 }
 
 function dotStatus(status) {
@@ -93,14 +109,14 @@ function dotStatus(status) {
   return `<span class="status-dot status-dot--${mapa[status] || 'nao-iniciado'}"></span>`;
 }
 
-function iconeStatus(status) {
-  return { 'concluído': '[ok]', 'concluída': '[ok]', 'em andamento': '[..]' }[status] || '[  ]';
-}
-
 function formatarData(iso) {
-  if (!iso) return '';
-  const [ano, mes, dia] = iso.split('-');
-  return dia ? `${dia}/${mes}/${ano}` : iso;
+  if (!iso) return '—';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+    const [ano, mes, dia] = iso.split('-');
+    return `${dia}/${mes}/${ano}`;
+  }
+  const data = new Date(iso);
+  return Number.isNaN(data.getTime()) ? String(iso) : data.toLocaleDateString('pt-BR');
 }
 
 function escapar(str) {
@@ -112,7 +128,7 @@ function exportarProgresso(aluno) {
   const linhas = [];
   const data   = new Date().toLocaleDateString('pt-BR');
 
-  linhas.push(`HUB DE ESTUDOS — Relatorio de Progresso`);
+  linhas.push(`HUB DE ESTUDOS — Relatório de Progresso`);
   linhas.push(`Aluno: ${aluno.nome}`);
   linhas.push(`E-mail: ${aluno.email}`);
   linhas.push(`Gerado em: ${data}`);
@@ -122,9 +138,9 @@ function exportarProgresso(aluno) {
     const pct = calcularProgresso(curso);
     linhas.push(`============================================================`);
     linhas.push(`CURSO: ${curso.nome}`);
-    linhas.push(`Instituicao: ${curso.instituicao || 'nao informada'}`);
-    if (curso.dataInicio) linhas.push(`Inicio: ${formatarData(curso.dataInicio)}`);
-    if (curso.previsao)   linhas.push(`Previsao: ${formatarData(curso.previsao)}`);
+    linhas.push(`Instituição: ${curso.instituicao || 'não informada'}`);
+    if (curso.dataInicio) linhas.push(`Início: ${formatarData(curso.dataInicio)}`);
+    if (curso.previsao)   linhas.push(`Previsão: ${formatarData(curso.previsao)}`);
     linhas.push(`Status: ${curso.status} | Progresso: ${pct}%`);
     linhas.push('');
 
@@ -146,7 +162,7 @@ function exportarProgresso(aluno) {
   linhas.push(`RESUMO GERAL`);
   linhas.push(`Total de cursos: ${aluno.cursos.length}`);
   linhas.push(`Total de assuntos: ${totalAssuntos}`);
-  linhas.push(`Assuntos concluidos: ${assConc}`);
+  linhas.push(`Assuntos concluídos: ${assConc}`);
   linhas.push(`Progresso geral: ${totalAssuntos ? Math.round(assConc / totalAssuntos * 100) : 0}%`);
 
   // Download como .txt
