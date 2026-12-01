@@ -192,6 +192,11 @@ a:hover {
   background: var(--cor-fundo-card);
 }
 
+.header__nav .btn-ghost.ativo {
+  color: var(--cor-primaria);
+  background: rgba(0, 237, 100, 0.08);
+}
+
 .btn-perigo {
   background: transparent;
   color: var(--cor-erro);
