@@ -42,8 +42,8 @@
             </div>
 
             <div class="secao-header">
-                <h3>Materias</h3>
-                <button class="btn btn-primario btn-sm" onclick="abrirModal('modal-add-materia')">+ Materia</button>
+                <h3>Matérias</h3>
+                <button class="btn btn-primario btn-sm" onclick="abrirModal('modal-add-materia')">+ Matéria</button>
             </div>
 
             <div id="alerta-curso" class="alerta"></div>
@@ -57,16 +57,16 @@
         </div>
     </div>
 
-    <!-- Modal: Adicionar materia -->
+    <!-- Modal: Adicionar matéria -->
     <div id="modal-add-materia" class="modal-overlay">
         <div class="modal">
             <div class="modal__header">
-                <h3 class="modal__titulo">Nova Materia</h3>
+                <h3 class="modal__titulo">Nova Matéria</h3>
                 <button class="modal__fechar" onclick="fecharModal('modal-add-materia')">x</button>
             </div>
             <div id="alerta-add-mat" class="alerta"></div>
             <div class="campo">
-                <label>Nome da materia *</label>
+                <label>Nome da matéria *</label>
                 <input type="text" id="am-nome" placeholder="Ex: Banco de Dados" />
             </div>
             <div class="modal__acoes">
@@ -76,11 +76,11 @@
         </div>
     </div>
 
-    <!-- Modal: Editar materia -->
+    <!-- Modal: Editar matéria -->
     <div id="modal-editar-materia" class="modal-overlay">
         <div class="modal">
             <div class="modal__header">
-                <h3 class="modal__titulo">Editar Materia</h3>
+                <h3 class="modal__titulo">Editar Matéria</h3>
                 <button class="modal__fechar" onclick="fecharModal('modal-editar-materia')">x</button>
             </div>
             <div id="alerta-edit-mat" class="alerta"></div>
@@ -91,9 +91,9 @@
             <div class="campo">
                 <label>Status</label>
                 <select id="em-status">
-                    <option value="não iniciada">Nao iniciada</option>
+                    <option value="não iniciada">Não iniciada</option>
                     <option value="em andamento">Em andamento</option>
-                    <option value="concluída">Concluida</option>
+                    <option value="concluída">Concluída</option>
                 </select>
             </div>
             <div class="modal__acoes">
@@ -112,14 +112,14 @@
             </div>
             <div id="alerta-add-ass" class="alerta"></div>
             <div class="campo">
-                <label>Titulo *</label>
+                <label>Título *</label>
                 <input type="text" id="aa-titulo" placeholder="Ex: MongoDB Aggregation" />
             </div>
             <div class="campo">
                 <label>Prioridade</label>
                 <select id="aa-prioridade">
                     <option value="baixa">Baixa</option>
-                    <option value="média" selected>Media</option>
+                    <option value="média" selected>Média</option>
                     <option value="alta">Alta</option>
                 </select>
             </div>
@@ -139,32 +139,32 @@
             </div>
             <div id="alerta-edit-ass" class="alerta"></div>
             <div class="campo">
-                <label>Titulo</label>
+                <label>Título</label>
                 <input type="text" id="ea-titulo" />
             </div>
             <div class="modal-grid-2">
                 <div class="campo mb-0">
                     <label>Status</label>
                     <select id="ea-status">
-                        <option value="não iniciado">Nao iniciado</option>
+                        <option value="não iniciado">Não iniciado</option>
                         <option value="em andamento">Em andamento</option>
-                        <option value="concluído">Concluido</option>
+                        <option value="concluído">Concluído</option>
                     </select>
                 </div>
                 <div class="campo mb-0">
                     <label>Prioridade</label>
                     <select id="ea-prioridade">
                         <option value="baixa">Baixa</option>
-                        <option value="média">Media</option>
+                        <option value="média">Média</option>
                         <option value="alta">Alta</option>
                     </select>
                 </div>
             </div>
             <div class="campo mt-16">
-                <label>Anotacao <span style="font-weight:400;text-transform:none;color:var(--cor-texto-sub)">(opcional
-                        max. 2000 caracteres)</span></label>
+                <label>Anotação <span style="font-weight:400;text-transform:none;color:var(--cor-texto-sub)">(opcional,
+                        máx. 2000 caracteres)</span></label>
                 <textarea id="ea-anotacao" class="anotacao-textarea" rows="4"
-                    placeholder="Escreva suas anotacoes sobre este assunto..."></textarea>
+                    placeholder="Escreva suas anotações sobre este assunto..."></textarea>
                 <div class="anotacao-contador">
                     <span id="ea-anotacao-count">0</span>/2000
                 </div>
@@ -182,7 +182,6 @@
     <script>
         if (!protegerRota()) throw new Error('sem token');
         renderizarHeader('dashboard');
-        // Adicionar span para data de inicio no topo do curso
         carregarCurso();
     </script>
 </body>
