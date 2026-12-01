@@ -1,5 +1,0 @@
-api do adm esta com funcoes exclusivas que esta repetindo no usuario aluno
-
-style de cada html esta unificado no arquivo, separar
-
-vai ser supabase, tirar depencias do mongo 
