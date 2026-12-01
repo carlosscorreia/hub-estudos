@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin</title>
+  <link rel="icon" type="image/png" href="https://i.postimg.cc/YS2RcF96/6cfe78ff-8a46-4608-90fd-e8d59da454e3.png">
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/admin.css" />
+  <style>
+    .admin-stat {
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .admin-stat::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: var(--radius-lg);
+      border: 2px solid transparent;
+      transition: var(--trans);
+    }
+
+    .admin-stat:hover::after,
+    .admin-stat.ativo::after {
+      border-color: var(--cor-primaria);
+    }
+
+    .admin-stat.ativo .admin-stat__numero {
+      color: var(--cor-primaria);
+    }
+
+    .admin-stat__hint {
+      font-size: 0.7rem;
+      color: var(--cor-texto-sub);
+      margin-top: 6px;
+      opacity: 0.7;
+    }
+
+    /* Tabela cursos */
+    .progresso-mini {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .progresso-mini__barra {
+      flex: 1;
+      height: 4px;
+      background: var(--cor-borda);
+      border-radius: 999px;
+      overflow: hidden;
+      min-width: 60px;
+    }
+
+    .progresso-mini__fill {
+      height: 100%;
+      background: var(--cor-primaria);
+      border-radius: 999px;
+    }
+
+    .progresso-mini__pct {
+      font-size: 0.78rem;
+      color: var(--cor-texto-sub);
+      white-space: nowrap;
+    }
+  </style>
+</head>
+
+<body>
+
+  <script src="../js/api.js"></script>
+
+  <header class="header">
+    <div class="header__inner">
+      <span class="header__logo">Hub<span style="color:var(--cor-texto)"> de Estudos</span>
+        <span style="font-size:0.7rem;color:var(--cor-texto-sub);margin-left:6px">ADMIN</span>
+      </span>
+      <nav class="header__nav">
+        <span class="header__nome" id="nome-admin"></span>
+        <button class="btn btn-perigo btn-sm" onclick="logoutAdmin()">Sair</button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="pagina">
+    <div class="container">
+
+      <div id="alerta-admin" class="alerta"></div>
+
+      <!-- ─── Visao Geral (sempre visivel) ─────────────── -->
+      <div style="margin-bottom:28px">
+        <h2 style="margin-bottom:16px">Visao Geral</h2>
+        <div class="admin-grid-cards">
+
+          <div class="admin-stat" id="card-alunos" onclick="mostrarSecao('alunos')" title="Ver alunos">
+            <span class="admin-stat__numero" id="stat-alunos">—</span>
+            <span class="admin-stat__label">Alunos</span>
+            <div class="admin-stat__hint">clique para ver</div>
+          </div>
+
+          <div class="admin-stat" id="card-cursos" onclick="mostrarSecao('cursos')" title="Ver cursos">
+            <span class="admin-stat__numero" id="stat-cursos">—</span>
+            <span class="admin-stat__label">Cursos</span>
+            <div class="admin-stat__hint">clique para ver</div>
+          </div>
+
+          <div class="admin-stat" id="card-concluidos" onclick="mostrarSecao('concluidos')"
+            title="Ver assuntos concluidos">
+            <span class="admin-stat__numero" id="stat-concluidos">—</span>
+            <span class="admin-stat__label">Assuntos Concluidos</span>
+            <div class="admin-stat__hint">clique para ver</div>
+          </div>
+
+          <div class="admin-stat" id="card-pendentes" onclick="mostrarSecao('pendentes')" title="Ver pendentes">
+            <span class="admin-stat__numero" id="stat-pendentes">—</span>
+            <span class="admin-stat__label">Pendentes de Aprovacao</span>
+            <div class="admin-stat__hint">clique para ver</div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- ─── Secao: Alunos ─────────────────────────────── -->
+      <div id="secao-alunos" style="display:none">
+        <h3 style="margin-bottom:16px">Alunos Cadastrados</h3>
+        <div class="tabela-wrap">
+          <table class="tabela">
+            <thead>
+              <tr>
+                <th>Nome</th>
+                <th>E-mail</th>
+                <th>Cursos</th>
+                <th>Cadastro</th>
+                <th>Acoes</th>
+              </tr>
+            </thead>
+            <tbody id="tabela-body">
+              <tr>
+                <td colspan="5" style="text-align:center;padding:32px;color:var(--cor-texto-sub)">
+                  Carregando...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="paginacao">
+          <button class="btn btn-secundario btn-sm" id="btn-anterior" onclick="mudarPagina(-1)"
+            disabled>Anterior</button>
+          <span id="pag-info">Pagina 1</span>
+          <button class="btn btn-secundario btn-sm" id="btn-proximo" onclick="mudarPagina(1)">Proximo</button>
+        </div>
+        <div id="aluno-detalhe" class="aluno-detalhe">
+          <div class="aluno-detalhe__header">
+            <div>
+              <h3 id="det-nome" style="margin-bottom:6px"></h3>
+              <div id="det-campos"></div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:flex-start">
+              <button class="btn btn-perigo btn-sm" onclick="deletarAlunoAtual()">
+                Remover aluno
+              </button>
+              <button class="btn btn-ghost btn-sm" onclick="fecharDetalhe()">Fechar</button>
+            </div>
+          </div>
+          <div id="det-cursos"></div>
+        </div>
+      </div>
+
+      <!-- ─── Secao: Cursos ─────────────────────────────── -->
+      <div id="secao-cursos" style="display:none">
+        <h3 style="margin-bottom:16px">Todos os Cursos</h3>
+        <div class="tabela-wrap">
+          <table class="tabela">
+            <thead>
+              <tr>
+                <th>Curso</th>
+                <th>Aluno</th>
+                <th>Status</th>
+                <th>Progresso</th>
+              </tr>
+            </thead>
+            <tbody id="tabela-cursos">
+              <tr>
+                <td colspan="4" style="text-align:center;padding:32px;color:var(--cor-texto-sub)">
+                  Carregando...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ─── Secao: Assuntos Concluidos ───────────────── -->
+      <div id="secao-concluidos" style="display:none">
+        <h3 style="margin-bottom:16px">Assuntos Concluidos</h3>
+        <div class="tabela-wrap">
+          <table class="tabela">
+            <thead>
+              <tr>
+                <th>Assunto</th>
+                <th>Materia</th>
+                <th>Curso</th>
+                <th>Aluno</th>
+                <th>Prioridade</th>
+              </tr>
+            </thead>
+            <tbody id="tabela-concluidos">
+              <tr>
+                <td colspan="5" style="text-align:center;padding:32px;color:var(--cor-texto-sub)">
+                  Carregando...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ─── Secao: Pendentes ───────────────────────────── -->
+      <div id="secao-pendentes" style="display:none">
+        <h3 style="margin-bottom:16px">Cursos Pendentes de Aprovacao</h3>
+        <div id="lista-pendentes">
+          <div class="carregando">
+            <div class="spinner"></div> Carregando...
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Modal: Confirmar delecao de aluno -->
+  <div id="modal-confirmar-delete" class="modal-overlay">
+    <div class="modal">
+      <div class="modal__header">
+        <h3 class="modal__titulo">Remover aluno</h3>
+        <button class="modal__fechar" onclick="fecharModal('modal-confirmar-delete')">x</button>
+      </div>
+      <p id="msg-confirmar-delete" style="margin-bottom:8px"></p>
+      <p class="txt-sub" style="font-size:0.82rem">
+        Esta acao e irreversivel. Todos os cursos, materias e assuntos do aluno serao removidos.
+      </p>
+      <div class="modal__acoes">
+        <button class="btn btn-ghost" onclick="fecharModal('modal-confirmar-delete')">Cancelar</button>
+        <button class="btn btn-perigo" onclick="executarDelete()">Remover</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../js/api.js"></script>
+  <script src="../js/admin.js"></script>
+  <script>
+    if (!protegerRotaAdmin()) throw new Error('acesso negado');
+    carregarDashboard();
+  </script>
+</body>
+
+</html>
