@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Catálogo</title>
+    <link rel="icon" type="image/png" href="https://i.postimg.cc/YS2RcF96/6cfe78ff-8a46-4608-90fd-e8d59da454e3.png">
+    <link rel="stylesheet" href="css/style.css" />
+    <style>
+        .catalogo-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 16px;
+            margin-bottom: 40px;
+        }
+
+        .cat-card {
+            background: var(--cor-fundo-card);
+            border: 1px solid var(--cor-borda);
+            border-radius: var(--radius-lg);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            transition: var(--trans);
+        }
+
+        .cat-card:hover {
+            border-color: rgba(0, 237, 100, 0.3);
+        }
+
+        .cat-card__nome {
+            font-family: var(--fonte-display);
+            font-size: 0.9rem;
+            line-height: 1.3;
+        }
+
+        .cat-card__inst {
+            font-size: 0.78rem;
+            color: var(--cor-texto-sub);
+        }
+
+        .cat-card__materias {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            flex: 1;
+        }
+
+        .cat-card__materia {
+            font-size: 0.8rem;
+            color: var(--cor-texto-sub);
+            display: flex;
+            align-items: baseline;
+            gap: 6px;
+        }
+
+        .cat-card__materia::before {
+            content: '·';
+            color: var(--cor-primaria);
+            flex-shrink: 0;
+        }
+
+        .cat-card__assuntos {
+            font-size: 0.72rem;
+            color: var(--cor-texto-sub);
+            opacity: 0.7;
+            margin-left: 12px;
+        }
+
+        .cat-card__footer {
+            border-top: 1px solid var(--cor-borda);
+            padding-top: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .secao-titulo {
+            margin-bottom: 16px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--cor-borda);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .secao-titulo h2 {
+            font-size: 1.1rem;
+        }
+
+        .comunidade-vazio {
+            text-align: center;
+            padding: 32px;
+            color: var(--cor-texto-sub);
+            background: var(--cor-fundo-card);
+            border: 1px dashed var(--cor-borda);
+            border-radius: var(--radius-lg);
+            font-size: 0.875rem;
+        }
+
+        /* Modal de compartilhar curso */
+        .curso-opcao {
+            padding: 10px 14px;
+            border-radius: var(--radius);
+            border: 1px solid var(--cor-borda);
+            background: var(--cor-fundo-input);
+            cursor: pointer;
+            font-size: 0.875rem;
+            color: var(--cor-texto);
+            margin-bottom: 8px;
+            transition: var(--trans);
+        }
+
+        .curso-opcao:hover,
+        .curso-opcao.selecionado {
+            border-color: var(--cor-primaria);
+            background: rgba(0, 237, 100, 0.06);
+        }
+    </style>
+</head>
+
+<body>
+
+    <script src="js/api.js"></script>
+    <script src="js/header.js"></script>
+
+    <div class="pagina">
+        <div class="container">
+
+            <!-- Cursos SENAI -->
+            <div class="secao-titulo">
+                <div>
+                    <h2>Cursos</h2>
+                    <p class="txt-sub" style="font-size:0.8rem;margin-top:2px">
+                        Cursos pré-definidos: Já vêm com matérias e assuntos preenchidos
+                    </p>
+                </div>
+                <a href="dashboard.html" class="btn btn-ghost btn-sm">← Voltar</a>
+            </div>
+
+            <!-- Barra de busca e filtro -->
+            <div style="
+  display:flex;
+  gap:10px;
+  margin-bottom:20px;
+  flex-wrap:wrap;
+  align-items:center;
+">
+                <input type="text" id="input-busca" placeholder="Buscar curso por nome..." oninput="filtrarCatalogo()"
+                    style="
+      flex:1;
+      min-width:200px;
+      background:var(--cor-fundo-input);
+      border:1px solid var(--cor-borda);
+      border-radius:8px;
+      padding:10px 14px;
+      color:var(--cor-texto);
+      font-family:var(--fonte-corpo);
+      font-size:0.875rem;
+      outline:none;
+    " />
+                <select id="select-categoria" onchange="filtrarCatalogo()" style="
+      background:var(--cor-fundo-input);
+      border:1px solid var(--cor-borda);
+      border-radius:8px;
+      padding:10px 14px;
+      color:var(--cor-texto);
+      font-family:var(--fonte-corpo);
+      font-size:0.875rem;
+      outline:none;
+      cursor:pointer;
+    ">
+                    <option value="Todos">Todas as categorias</option>
+                    <option value="Técnico">Tecnico</option>
+                    <option value="Livre">Livre</option>
+                </select>
+                <button class="btn btn-ghost btn-sm" onclick="limparFiltros()">
+                    Limpar
+                </button>
+            </div>
+
+            <div id="resultado-busca" style="
+  font-size:0.82rem;
+  color:var(--cor-texto-sub);
+  margin-bottom:12px;
+  display:none;
+"></div>
+
+            <div id="alerta-cat" class="alerta"></div>
+
+            <div id="grid-senai" class="catalogo-grid">
+                <div class="carregando">
+                    <div class="spinner"></div> Carregando catálogo...
+                </div>
+            </div>
+
+            <!-- Cursos da Comunidade -->
+            <div class="secao-titulo">
+                <div>
+                    <h2>Cursos da Comunidade</h2>
+                    <p class="txt-sub" style="font-size:0.8rem;margin-top:2px">
+                        Enviados por outros alunos e aprovados pelo administrador
+                    </p>
+                </div>
+                <button class="btn btn-secundario btn-sm" onclick="abrirCompartilhar()">
+                    + Compartilhar meu curso
+                </button>
+            </div>
+
+            <div id="grid-comunidade" class="catalogo-grid">
+                <div class="carregando">
+                    <div class="spinner"></div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ════════════ MODAIS ════════════ -->
+
+    <!-- Modal: confirmar adição de curso do catálogo -->
+    <div id="modal-confirmar-add" class="modal-overlay">
+        <div class="modal">
+            <div class="modal__header">
+                <h3 class="modal__titulo">Adicionar curso</h3>
+                <button class="modal__fechar" onclick="fecharModal('modal-confirmar-add')">✕</button>
+            </div>
+            <div id="alerta-confirm-add" class="alerta"></div>
+            <p id="confirm-add-desc" style="margin-bottom:16px;font-size:0.9rem"></p>
+            <p class="txt-sub" style="font-size:0.8rem">
+                O curso será adicionado ao seu dashboard com todas as matérias e assuntos incluídos.
+                Você poderá editá-lo depois.
+            </p>
+            <div class="modal__acoes">
+                <button class="btn btn-ghost" onclick="fecharModal('modal-confirmar-add')">Cancelar</button>
+                <button class="btn btn-primario" onclick="confirmarAddCurso()">Adicionar ao meu perfil</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: compartilhar curso -->
+    <div id="modal-compartilhar" class="modal-overlay">
+        <div class="modal">
+            <div class="modal__header">
+                <h3 class="modal__titulo">Compartilhar curso</h3>
+                <button class="modal__fechar" onclick="fecharModal('modal-compartilhar')">✕</button>
+            </div>
+            <div id="alerta-comp" class="alerta"></div>
+            <p class="txt-sub" style="font-size:0.82rem;margin-bottom:14px">
+                Selecione um dos seus cursos personalizados para enviar ao catálogo da comunidade.
+                Um administrador precisará aprovar antes de aparecer para outros alunos.
+            </p>
+            <div id="lista-meus-cursos"></div>
+            <div class="modal__acoes">
+                <button class="btn btn-ghost" onclick="fecharModal('modal-compartilhar')">Cancelar</button>
+                <button class="btn btn-primario" onclick="enviarParaComunidade()">Enviar</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script src="js/header.js"></script>
+    <script src="js/catalogo.js"></script>
+    <script>
+        if (!protegerRota()) throw new Error('sem token');
+        renderizarHeader('catalogo');
+        carregarCatalogo();
+    </script>
+</body>
+
+</html>
