@@ -26,7 +26,7 @@
                 </button>
             </div>
 
-            <!-- Cards de estatisticas -->
+            <!-- Cards de estatísticas -->
             <div id="cards-stats" class="cards-stats">
                 <div class="stat-card">
                     <span class="stat-card__numero" id="stat-em-andamento">—</span>
@@ -34,11 +34,11 @@
                 </div>
                 <div class="stat-card">
                     <span class="stat-card__numero" id="stat-concluidos-curso">—</span>
-                    <span class="stat-card__label">Cursos concluidos</span>
+                    <span class="stat-card__label">Cursos concluídos</span>
                 </div>
                 <div class="stat-card">
                     <span class="stat-card__numero" id="stat-ass-concluidos">—</span>
-                    <span class="stat-card__label">Assuntos concluidos</span>
+                    <span class="stat-card__label">Assuntos concluídos</span>
                 </div>
                 <div class="stat-card">
                     <span class="stat-card__numero" id="stat-progresso-geral">—</span>
@@ -64,8 +64,7 @@
                     <button class="btn btn-ghost btn-sm" onclick="exportar()" title="Exportar progresso">
                         Exportar
                     </button>
-                    <button class="btn btn-secundario btn-sm" onclick="abrirModal('modal-catalogo-aviso')">Do
-                        catalogo</button>
+                    <a href="catalogo.html" class="btn btn-secundario btn-sm">Do catálogo</a>
                     <button class="btn btn-primario btn-sm" onclick="abrirModal('modal-curso-personalizado')">+
                         Personalizado</button>
                 </div>
@@ -91,11 +90,11 @@
             <div id="alerta-perfil" class="alerta"></div>
             <div class="campo">
                 <label>LinkedIn (opcional)</label>
-                <input type="text" id="perf-linkedin" placeholder="linkedin.com/in/seu-perfil" />
+                <input type="text" id="perf-linkedin" placeholder="https://linkedin.com/in/seu-perfil" />
             </div>
             <div class="campo">
                 <label>Meta de horas por semana</label>
-                <input type="number" id="perf-horas" placeholder="Ex: 10" min="1" max="100" />
+                <input type="number" id="perf-horas" placeholder="Ex: 10" min="1" max="168" />
             </div>
             <div class="campo">
                 <label>Bio</label>
@@ -121,7 +120,7 @@
                 <input type="text" id="nc-nome" placeholder="Ex: Inglês Técnico" />
             </div>
             <div class="campo">
-                <label>Data de inicio</label>
+                <label>Data de início</label>
                 <input type="date" id="nc-inicio" />
             </div>
             <div class="campo">
@@ -135,23 +134,6 @@
             <div class="modal__acoes">
                 <button class="btn btn-ghost" onclick="fecharModal('modal-curso-personalizado')">Cancelar</button>
                 <button class="btn btn-primario" onclick="criarCursoPersonalizado()">Criar</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- ─── Modal: Aviso catálogo ─────────────────────────── -->
-    <div id="modal-catalogo-aviso" class="modal-overlay">
-        <div class="modal">
-            <div class="modal__header">
-                <h3 class="modal__titulo">Adicionar do Catálogo</h3>
-                <button class="modal__fechar" onclick="fecharModal('modal-catalogo-aviso')">✕</button>
-            </div>
-            <p style="margin-bottom:20px">
-                Acesse o catálogo para ver os cursos pré-definidos e os cursos enviados pela comunidade.
-            </p>
-            <div class="modal__acoes">
-                <button class="btn btn-ghost" onclick="fecharModal('modal-catalogo-aviso')">Voltar</button>
-                <a href="catalogo.html" class="btn btn-primario">Ir ao catálogo</a>
             </div>
         </div>
     </div>
