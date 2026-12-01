@@ -9,29 +9,42 @@ async function register(req, res) {
   try {
     const { nome, email, senha } = req.body;
 
-    if (!nome || !email || !senha)
-      return res.status(400).json({ erro: 'Nome, e-mail e senha sao obrigatorios' });
+    if (typeof nome !== 'string' || typeof email !== 'string' || typeof senha !== 'string') {
+      return res.status(400).json({ erro: 'Nome, e-mail e senha são obrigatórios' });
+    }
 
-    if (nome.trim().length < 2)
+    const nomeLimpo  = nome.trim();
+    const emailLimpo = email.trim().toLowerCase();
+
+    if (!nomeLimpo || !emailLimpo || !senha) {
+      return res.status(400).json({ erro: 'Nome, e-mail e senha são obrigatórios' });
+    }
+
+    if (nomeLimpo.length < 2) {
       return res.status(400).json({ erro: 'Nome deve ter pelo menos 2 caracteres' });
+    }
 
-    if (!REGEX_EMAIL.test(email))
-      return res.status(400).json({ erro: 'Formato de e-mail invalido' });
+    if (!REGEX_EMAIL.test(emailLimpo)) {
+      return res.status(400).json({ erro: 'Formato de e-mail inválido' });
+    }
 
-    if (senha.length < 6)
+    if (senha.length < 6) {
       return res.status(400).json({ erro: 'Senha deve ter pelo menos 6 caracteres' });
+    }
 
-    if (senha.length > 72)
+    if (senha.length > 72) {
       return res.status(400).json({ erro: 'Senha muito longa' });
+    }
 
-    const jaExiste = await Aluno.findOne({ email: email.toLowerCase() });
-    if (jaExiste)
-      return res.status(400).json({ erro: 'Este e-mail ja esta cadastrado' });
+    const jaExiste = await Aluno.findOne({ email: emailLimpo });
+    if (jaExiste) {
+      return res.status(400).json({ erro: 'Este e-mail já está cadastrado' });
+    }
 
     const senhaHash = await bcrypt.hash(senha, 10);
     const aluno = await Aluno.create({
-      nome: nome.trim(),
-      email: email.toLowerCase(),
+      nome: nomeLimpo,
+      email: emailLimpo,
       senha: senhaHash
     });
 
@@ -50,13 +63,16 @@ async function login(req, res) {
   try {
     const { email, senha } = req.body;
 
-    if (!email || !senha)
-      return res.status(400).json({ erro: 'E-mail e senha sao obrigatorios' });
+    if (typeof email !== 'string' || typeof senha !== 'string' || !email.trim() || !senha) {
+      return res.status(400).json({ erro: 'E-mail e senha são obrigatórios' });
+    }
 
-    if (!REGEX_EMAIL.test(email))
+    const emailLimpo = email.trim().toLowerCase();
+    if (!REGEX_EMAIL.test(emailLimpo)) {
       return res.status(401).json({ erro: 'E-mail ou senha incorretos' });
+    }
 
-    const aluno = await Aluno.findOne({ email: email.toLowerCase() }).select('+senha');
+    const aluno = await Aluno.findOne({ email: emailLimpo }).select('+senha');
     if (!aluno)
       return res.status(401).json({ erro: 'E-mail ou senha incorretos' });
 
