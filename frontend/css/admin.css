@@ -12,6 +12,34 @@
   border-radius: var(--radius-lg);
   padding: 20px;
   text-align: center;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+}
+
+.admin-stat::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-lg);
+  border: 2px solid transparent;
+  transition: var(--trans);
+}
+
+.admin-stat:hover::after,
+.admin-stat.ativo::after {
+  border-color: var(--cor-primaria);
+}
+
+.admin-stat.ativo .admin-stat__numero {
+  color: var(--cor-primaria);
+}
+
+.admin-stat__hint {
+  font-size: 0.7rem;
+  color: var(--cor-texto-sub);
+  margin-top: 6px;
+  opacity: 0.7;
 }
 
 .admin-stat__numero {
@@ -185,7 +213,30 @@
   margin-bottom: 4px;
 }
 
-/* ─── Header admin ────────────────────────────────────── */
-.admin-header-nav a.ativo {
-  color: var(--cor-primaria);
+/* ─── Progresso compacto na tabela ────────────────────── */
+.progresso-mini {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.progresso-mini__barra {
+  flex: 1;
+  height: 4px;
+  background: var(--cor-borda);
+  border-radius: 999px;
+  overflow: hidden;
+  min-width: 60px;
+}
+
+.progresso-mini__fill {
+  height: 100%;
+  background: var(--cor-primaria);
+  border-radius: 999px;
+}
+
+.progresso-mini__pct {
+  font-size: 0.78rem;
+  color: var(--cor-texto-sub);
+  white-space: nowrap;
 }
