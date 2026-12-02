@@ -6,53 +6,51 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Administração — Hub de Estudos</title>
   <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="../css/style.css" />
   <link rel="stylesheet" href="../css/admin.css" />
 </head>
 
 <body>
-  <header class="header">
-    <div class="header__inner">
-      <span class="header__logo">
-        Hub<span> de Estudos</span>
-        <span class="header__badge-admin">ADMIN</span>
-      </span>
-      <nav class="header__nav" aria-label="Navegação administrativa">
-        <span class="header__nome" id="nome-admin"></span>
-        <button type="button" id="btn-logout-admin" class="btn btn-perigo btn-sm">Sair</button>
-      </nav>
-    </div>
-  </header>
-
   <main class="pagina">
     <div class="container">
-      <div id="alerta-admin" class="alerta"></div>
+      <div id="alerta-admin" class="alerta" aria-live="polite"></div>
+      <div id="admin-erro" hidden></div>
 
-      <section class="visao-geral" aria-labelledby="titulo-visao-geral">
+      <div id="admin-conteudo" hidden>
+        <section class="visao-geral" aria-labelledby="titulo-visao-geral">
         <h1 id="titulo-visao-geral" class="titulo-secao-admin">Visão Geral</h1>
         <div class="admin-grid-cards">
-          <button type="button" class="admin-stat" id="card-alunos" data-secao="alunos" aria-expanded="false" aria-controls="secao-alunos">
+          <button type="button" class="card-resumo admin-stat" id="card-alunos" data-secao="alunos" aria-expanded="false" aria-controls="secao-alunos">
             <span class="admin-stat__numero" id="stat-alunos">—</span>
             <span class="admin-stat__label">Alunos</span>
             <span class="admin-stat__hint">ver detalhes</span>
           </button>
 
-          <button type="button" class="admin-stat" id="card-cursos" data-secao="cursos" aria-expanded="false" aria-controls="secao-cursos">
+          <button type="button" class="card-resumo admin-stat" id="card-cursos" data-secao="cursos" aria-expanded="false" aria-controls="secao-cursos">
             <span class="admin-stat__numero" id="stat-cursos">—</span>
             <span class="admin-stat__label">Cursos</span>
             <span class="admin-stat__hint">ver detalhes</span>
           </button>
 
-          <button type="button" class="admin-stat" id="card-concluidos" data-secao="concluidos" aria-expanded="false" aria-controls="secao-concluidos">
+          <button type="button" class="card-resumo admin-stat" id="card-concluidos" data-secao="concluidos" aria-expanded="false" aria-controls="secao-concluidos">
             <span class="admin-stat__numero" id="stat-concluidos">—</span>
             <span class="admin-stat__label">Assuntos Concluídos</span>
             <span class="admin-stat__hint">ver detalhes</span>
           </button>
 
-          <button type="button" class="admin-stat" id="card-pendentes" data-secao="pendentes" aria-expanded="false" aria-controls="secao-pendentes">
+          <button type="button" class="card-resumo admin-stat" id="card-pendentes" data-secao="pendentes" aria-expanded="false" aria-controls="secao-pendentes">
             <span class="admin-stat__numero" id="stat-pendentes">—</span>
             <span class="admin-stat__label">Pendentes de Aprovação</span>
             <span class="admin-stat__hint">moderar catálogo</span>
+          </button>
+
+          <button type="button" class="card-resumo admin-stat" id="card-catalogo" data-secao="catalogo" aria-expanded="false" aria-controls="secao-catalogo">
+            <span class="admin-stat__numero" id="stat-catalogo">—</span>
+            <span class="admin-stat__label">Catálogo Publicado</span>
+            <span class="admin-stat__hint">gerenciar catálogo</span>
           </button>
         </div>
       </section>
@@ -82,7 +80,7 @@
           <span id="pag-info">Página 1</span>
           <button type="button" class="btn btn-secundario btn-sm" id="btn-proximo" disabled>Próximo</button>
         </div>
-        <div id="aluno-detalhe" class="aluno-detalhe">
+        <div id="aluno-detalhe" class="aluno-detalhe" hidden>
           <div class="aluno-detalhe__header">
             <div>
               <h3 id="det-nome" class="aluno-detalhe__titulo"></h3>
@@ -160,21 +158,63 @@
           </div>
         </div>
       </section>
+
+      <section id="secao-catalogo" class="secao-admin" hidden aria-labelledby="titulo-secao-catalogo">
+        <h2 id="titulo-secao-catalogo" class="titulo-secao-admin">Catálogo Publicado</h2>
+        <div id="lista-catalogo-aprovados">
+          <div class="carregando">
+            <div class="spinner" aria-hidden="true"></div> Carregando...
+          </div>
+        </div>
+      </section>
+      </div>
     </div>
   </main>
 
-  <div id="modal-confirmacao" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="confirmacao-titulo" aria-hidden="true">
-    <div class="modal">
+  <div id="modal-editar-catalogo" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-edit-cat" aria-hidden="true">
+    <div class="modal modal--largo">
       <div class="modal__header">
-        <h3 id="confirmacao-titulo" class="modal__titulo">Confirmar ação</h3>
-        <button type="button" class="modal__fechar" data-fechar-modal="modal-confirmacao" aria-label="Fechar">×</button>
+        <h3 id="titulo-modal-edit-cat" class="modal__titulo">Editar Curso do Catálogo</h3>
+        <button type="button" class="modal__fechar" data-fechar-modal="modal-editar-catalogo" aria-label="Fechar">×</button>
       </div>
-      <p id="confirmacao-mensagem" class="modal__mensagem"></p>
-      <p id="confirmacao-descricao" class="txt-sub"></p>
-      <div class="modal__acoes">
-        <button type="button" id="confirmacao-cancelar" class="btn btn-ghost">Cancelar</button>
-        <button type="button" id="confirmacao-ok" class="btn btn-perigo">Confirmar</button>
-      </div>
+      <form id="form-editar-catalogo" novalidate>
+        <div id="alerta-edit-cat" class="alerta" aria-live="polite"></div>
+        <p class="txt-sub modal__descricao">
+          As alterações atualizam apenas o modelo do catálogo e não afetam cursos já copiados pelos alunos.
+        </p>
+        <div class="campo">
+          <label for="cat-edit-nome">Nome do curso *</label>
+          <input type="text" id="cat-edit-nome" maxlength="200" required />
+        </div>
+        <div class="modal-grid-2">
+          <div class="campo">
+            <label for="cat-edit-categoria">Categoria *</label>
+            <input type="text" id="cat-edit-categoria" maxlength="60" required />
+          </div>
+          <div class="campo">
+            <label for="cat-edit-inst">Instituição padrão</label>
+            <input type="text" id="cat-edit-inst" maxlength="200" />
+          </div>
+        </div>
+        <div class="campo">
+          <label for="cat-edit-origem">Origem</label>
+          <select id="cat-edit-origem">
+            <option value="sistema">Sistema</option>
+            <option value="comunidade">Comunidade</option>
+          </select>
+        </div>
+        <div class="campo mb-0">
+          <div class="editor-materias-header">
+            <span class="campo__rotulo mb-0">Matérias e assuntos</span>
+            <button type="button" id="btn-cat-add-materia" class="btn btn-secundario btn-sm">+ Matéria</button>
+          </div>
+          <div id="cat-editor-materias" class="editor-materias-lista"></div>
+        </div>
+        <div class="modal__acoes">
+          <button type="button" class="btn btn-ghost" data-fechar-modal="modal-editar-catalogo">Cancelar</button>
+          <button type="submit" id="btn-salvar-catalogo" class="btn btn-primario">Salvar alterações</button>
+        </div>
+      </form>
     </div>
   </div>
 

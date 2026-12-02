@@ -6,6 +6,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Catálogo — Hub de Estudos</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/catalogo.css" />
 </head>
@@ -25,10 +28,10 @@
 
       <div class="catalogo-busca">
         <label for="input-busca" class="sr-only">Buscar curso por nome</label>
-        <input type="search" id="input-busca" class="catalogo-busca__input" placeholder="Buscar curso por nome..." />
+        <input type="search" id="input-busca" class="input-controle catalogo-busca__input" placeholder="Buscar curso por nome..." />
 
         <label for="select-categoria" class="sr-only">Filtrar por categoria</label>
-        <select id="select-categoria" class="catalogo-busca__select">
+        <select id="select-categoria" class="input-controle catalogo-busca__select">
           <option value="Todos">Todas as categorias</option>
           <option value="Técnico">Técnico</option>
           <option value="Livre">Livre</option>
@@ -38,10 +41,25 @@
       </div>
 
       <div id="resultado-busca" class="catalogo-resultado" hidden></div>
-      <div id="alerta-cat" class="alerta"></div>
+      <div id="alerta-cat" class="alerta" aria-live="polite"></div>
+      <div id="banner-curso-adicionado" class="alerta alerta-sucesso visivel" hidden>
+        <div class="secao-header mb-0">
+          <span id="texto-curso-adicionado"></span>
+          <a id="link-abrir-adicionado" href="dashboard.html" class="btn btn-primario btn-sm">Abrir curso</a>
+        </div>
+      </div>
 
-      <section aria-label="Cursos pré-definidos">
-        <div id="grid-senai" class="catalogo-grid">
+      <section aria-labelledby="titulo-predefinidos">
+        <div class="secao-titulo">
+          <div>
+            <h2 id="titulo-predefinidos">Cursos Pré-definidos</h2>
+            <p class="txt-sub secao-titulo__desc">
+              Modelos prontos do catálogo do sistema
+            </p>
+          </div>
+        </div>
+
+        <div id="grid-sistema" class="catalogo-grid">
           <div class="carregando">
             <div class="spinner" aria-hidden="true"></div> Carregando catálogo...
           </div>
@@ -63,7 +81,7 @@
 
         <div id="grid-comunidade" class="catalogo-grid">
           <div class="carregando">
-            <div class="spinner" aria-hidden="true"></div>
+            <div class="spinner" aria-hidden="true"></div> Carregando cursos da comunidade...
           </div>
         </div>
       </section>
@@ -76,7 +94,7 @@
         <h3 id="titulo-modal-add" class="modal__titulo">Adicionar curso</h3>
         <button type="button" class="modal__fechar" data-fechar-modal="modal-confirmar-add" aria-label="Fechar">×</button>
       </div>
-      <div id="alerta-confirm-add" class="alerta"></div>
+      <div id="alerta-confirm-add" class="alerta" aria-live="polite"></div>
       <p id="confirm-add-desc" class="modal__mensagem"></p>
       <p class="txt-sub">
         O curso será adicionado ao seu dashboard com todas as matérias e assuntos incluídos.
@@ -96,9 +114,9 @@
         <button type="button" class="modal__fechar" data-fechar-modal="modal-compartilhar" aria-label="Fechar">×</button>
       </div>
       <form id="form-compartilhar" novalidate>
-        <div id="alerta-comp" class="alerta"></div>
+        <div id="alerta-comp" class="alerta" aria-live="polite"></div>
         <p class="txt-sub modal__descricao">
-          Selecione um dos seus cursos personalizados para enviar ao catálogo da comunidade.
+          Selecione um dos seus cursos personalizados (com pelo menos uma matéria) para enviar ao catálogo da comunidade.
           Um administrador precisará aprovar antes de aparecer para outros alunos.
         </p>
         <div id="lista-meus-cursos" class="lista-cursos-compartilhar"></div>

@@ -13,16 +13,11 @@
 
 .admin-grid-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 14px;
 }
 
 .admin-stat {
-  background: var(--cor-fundo-card);
-  border: 1px solid var(--cor-borda);
-  border-radius: var(--radius-lg);
-  padding: 20px;
-  text-align: center;
   cursor: pointer;
   transition: border-color var(--trans);
   font-family: inherit;
@@ -122,6 +117,7 @@
   display: flex;
   gap: 8px;
   align-items: center;
+  flex-wrap: wrap;
 }
 
 /* ─── Paginação ───────────────────────────────────────── */
@@ -133,6 +129,7 @@
   margin-top: 16px;
   font-size: 0.85rem;
   color: var(--cor-texto-sub);
+  flex-wrap: wrap;
 }
 
 /* ─── Detalhe do aluno ────────────────────────────────── */
@@ -142,11 +139,6 @@
   border-radius: var(--radius-lg);
   padding: 22px;
   margin-top: 24px;
-  display: none;
-}
-
-.aluno-detalhe.visivel {
-  display: block;
 }
 
 .aluno-detalhe__header {
@@ -214,11 +206,11 @@
   color: var(--cor-texto-sub);
 }
 
-/* ─── Cursos pendentes ────────────────────────────────── */
-.pendente-card {
+/* ─── Catálogo Admin (pendentes e publicados) ─────────── */
+.catalogo-admin-card {
   background: var(--cor-fundo-card);
   border: 1px solid var(--cor-borda);
-  border-left: 3px solid var(--cor-aviso);
+  border-left: 3px solid var(--cor-primaria);
   border-radius: var(--radius-lg);
   padding: 16px 20px;
   margin-bottom: 12px;
@@ -229,26 +221,67 @@
   flex-wrap: wrap;
 }
 
-.pendente-card__info {
-  flex: 1;
-  min-width: 220px;
+.catalogo-admin-card--pendente {
+  border-left-color: var(--cor-aviso);
 }
 
-.pendente-card__nome {
+.catalogo-admin-card__info {
+  flex: 1;
+  min-width: min(100%, 220px);
+}
+
+.catalogo-admin-card__nome {
   font-family: var(--fonte-display);
   font-size: 0.92rem;
   margin-bottom: 4px;
+  overflow-wrap: anywhere;
 }
 
-.pendente-card__meta {
+.catalogo-admin-card__meta {
   font-size: 0.76rem;
   color: var(--cor-texto-sub);
 }
 
-.pendente-card__materias {
+.catalogo-admin-card__materias {
   font-size: 0.8rem;
   color: var(--cor-texto-sub);
   margin-top: 6px;
+}
+
+/* ─── Editor de matérias no modal admin ──────────────── */
+.editor-materias-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  gap: 8px;
+}
+
+.editor-materias-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 280px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.editor-materia-bloco {
+  background: rgba(0, 0, 0, 0.16);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--radius);
+  padding: 12px;
+}
+
+.editor-materia-bloco__topo {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.editor-materia-bloco__topo input {
+  flex: 1;
 }
 
 /* ─── Progresso compacto na tabela ────────────────────── */

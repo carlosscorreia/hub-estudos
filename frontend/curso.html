@@ -6,6 +6,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Curso — Hub de Estudos</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/curso.css" />
 </head>
@@ -13,10 +16,11 @@
 <body>
   <main class="pagina">
     <div class="container">
-      <section id="curso-topo" class="curso-topo" hidden aria-labelledby="curso-nome">
+      <a href="dashboard.html" class="curso-voltar">&larr; Voltar ao dashboard</a>
+
+      <section id="curso-topo" class="card-painel curso-topo" hidden aria-labelledby="curso-nome">
         <div class="curso-topo__header">
           <div>
-            <a href="dashboard.html" class="curso-voltar">&larr; Voltar ao dashboard</a>
             <h1 id="curso-nome" class="curso-topo__titulo"></h1>
             <div class="curso-topo__meta">
               <span id="curso-inst"></span>
@@ -38,7 +42,7 @@
             <span>Progresso geral</span>
             <span id="curso-pct">0%</span>
           </div>
-          <div id="curso-progressbar" class="progresso__barra" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
+          <div id="curso-progressbar" class="progresso__barra" role="progressbar" aria-label="Progresso geral do curso" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
             <div id="curso-fill" class="progresso__fill"></div>
           </div>
         </div>
@@ -47,10 +51,10 @@
       <section aria-labelledby="titulo-materias">
         <div class="secao-header">
           <h2 id="titulo-materias">Matérias</h2>
-          <button type="button" id="btn-nova-materia" class="btn btn-primario btn-sm">+ Matéria</button>
+          <button type="button" id="btn-nova-materia" class="btn btn-primario btn-sm" hidden>+ Matéria</button>
         </div>
 
-        <div id="alerta-curso" class="alerta"></div>
+        <div id="alerta-curso" class="alerta" aria-live="polite"></div>
 
         <div id="loading-curso" class="carregando">
           <div class="spinner" aria-hidden="true"></div> Carregando curso...
@@ -68,7 +72,7 @@
         <button type="button" class="modal__fechar" data-fechar-modal="modal-editar-curso" aria-label="Fechar">×</button>
       </div>
       <form id="form-editar-curso" novalidate>
-        <div id="alerta-edit-curso" class="alerta"></div>
+        <div id="alerta-edit-curso" class="alerta" aria-live="polite"></div>
         <div class="campo">
           <label for="ec-nome">Nome do curso *</label>
           <input type="text" id="ec-nome" maxlength="200" required />
@@ -112,7 +116,7 @@
         <button type="button" class="modal__fechar" data-fechar-modal="modal-add-materia" aria-label="Fechar">×</button>
       </div>
       <form id="form-add-materia" novalidate>
-        <div id="alerta-add-mat" class="alerta"></div>
+        <div id="alerta-add-mat" class="alerta" aria-live="polite"></div>
         <div class="campo">
           <label for="am-nome">Nome da matéria *</label>
           <input type="text" id="am-nome" placeholder="Ex: Banco de Dados" maxlength="200" required />
@@ -132,19 +136,14 @@
         <button type="button" class="modal__fechar" data-fechar-modal="modal-editar-materia" aria-label="Fechar">×</button>
       </div>
       <form id="form-editar-materia" novalidate>
-        <div id="alerta-edit-mat" class="alerta"></div>
-        <div class="campo">
+        <div id="alerta-edit-mat" class="alerta" aria-live="polite"></div>
+        <div class="campo mb-0">
           <label for="em-nome">Nome *</label>
           <input type="text" id="em-nome" maxlength="200" required />
         </div>
-        <div class="campo">
-          <label for="em-status">Status</label>
-          <select id="em-status">
-            <option value="não iniciada">Não iniciada</option>
-            <option value="em andamento">Em andamento</option>
-            <option value="concluída">Concluída</option>
-          </select>
-        </div>
+        <p class="txt-sub mt-16 mb-0">
+          O status da matéria é atualizado automaticamente conforme os assuntos.
+        </p>
         <div class="modal__acoes">
           <button type="button" class="btn btn-ghost" data-fechar-modal="modal-editar-materia">Cancelar</button>
           <button type="submit" id="btn-salvar-materia" class="btn btn-primario">Salvar</button>
@@ -160,7 +159,7 @@
         <button type="button" class="modal__fechar" data-fechar-modal="modal-add-assunto" aria-label="Fechar">×</button>
       </div>
       <form id="form-add-assunto" novalidate>
-        <div id="alerta-add-ass" class="alerta"></div>
+        <div id="alerta-add-ass" class="alerta" aria-live="polite"></div>
         <div class="campo">
           <label for="aa-titulo">Título *</label>
           <input type="text" id="aa-titulo" placeholder="Ex: Consultas SQL" maxlength="200" required />
@@ -188,7 +187,7 @@
         <button type="button" class="modal__fechar" data-fechar-modal="modal-editar-assunto" aria-label="Fechar">×</button>
       </div>
       <form id="form-editar-assunto" novalidate>
-        <div id="alerta-edit-ass" class="alerta"></div>
+        <div id="alerta-edit-ass" class="alerta" aria-live="polite"></div>
         <div class="campo">
           <label for="ea-titulo">Título *</label>
           <input type="text" id="ea-titulo" maxlength="200" required />
@@ -226,21 +225,6 @@
           <button type="submit" id="btn-salvar-assunto" class="btn btn-primario">Salvar</button>
         </div>
       </form>
-    </div>
-  </div>
-
-  <div id="modal-confirmacao" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="confirmacao-titulo" aria-hidden="true">
-    <div class="modal">
-      <div class="modal__header">
-        <h3 id="confirmacao-titulo" class="modal__titulo">Confirmar ação</h3>
-        <button type="button" class="modal__fechar" data-fechar-modal="modal-confirmacao" aria-label="Fechar">×</button>
-      </div>
-      <p id="confirmacao-mensagem" class="modal__mensagem"></p>
-      <p id="confirmacao-descricao" class="txt-sub"></p>
-      <div class="modal__acoes">
-        <button type="button" id="confirmacao-cancelar" class="btn btn-ghost">Cancelar</button>
-        <button type="button" id="confirmacao-ok" class="btn btn-perigo">Confirmar</button>
-      </div>
     </div>
   </div>
 

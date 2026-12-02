@@ -6,6 +6,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Entrar — Hub de Estudos</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/auth.css" />
 </head>
@@ -17,17 +20,17 @@
       <h1 class="auth-titulo">Organize seus cursos, matérias e assuntos</h1>
     </header>
 
-    <div class="auth-tabs" role="tablist" aria-label="Acesso à conta">
-      <button type="button" id="tab-login" class="auth-tab ativo" role="tab" aria-selected="true" aria-controls="form-login">
+    <div id="auth-tabs" class="auth-tabs" role="tablist" aria-label="Acesso à conta">
+      <button type="button" id="tab-login" class="auth-tab ativo" role="tab" aria-selected="true" aria-controls="form-login" tabindex="0">
         Entrar
       </button>
-      <button type="button" id="tab-cadastro" class="auth-tab" role="tab" aria-selected="false" aria-controls="form-cadastro">
+      <button type="button" id="tab-cadastro" class="auth-tab" role="tab" aria-selected="false" aria-controls="form-cadastro" tabindex="-1">
         Criar conta
       </button>
     </div>
 
-    <form id="form-login" class="auth-form" novalidate>
-      <div id="alerta-login" class="alerta"></div>
+    <form id="form-login" class="auth-form" role="tabpanel" aria-labelledby="tab-login" novalidate>
+      <div id="alerta-login" class="alerta" aria-live="polite"></div>
 
       <div class="campo">
         <label for="login-email">E-mail</label>
@@ -40,10 +43,14 @@
       </div>
 
       <button type="submit" id="btn-entrar" class="btn btn-primario btn-bloco">Entrar</button>
+
+      <div class="auth-rodape">
+        <button type="button" id="btn-esqueci-senha" class="btn-link">Esqueci minha senha</button>
+      </div>
     </form>
 
-    <form id="form-cadastro" class="auth-form" hidden novalidate>
-      <div id="alerta-cadastro" class="alerta"></div>
+    <form id="form-cadastro" class="auth-form" role="tabpanel" aria-labelledby="tab-cadastro" hidden novalidate>
+      <div id="alerta-cadastro" class="alerta" aria-live="polite"></div>
 
       <div class="campo">
         <label for="cad-nome">Nome completo</label>
@@ -61,6 +68,41 @@
       </div>
 
       <button type="submit" id="btn-cadastrar" class="btn btn-primario btn-bloco">Cadastrar</button>
+    </form>
+
+    <form id="form-recuperar" class="auth-form" hidden novalidate>
+      <h2 class="auth-subtitulo">Recuperar senha</h2>
+      <p class="txt-sub mb-0">Informe seu e-mail para receber o link de redefinição.</p>
+      <div id="alerta-recuperar" class="alerta mt-16" aria-live="polite"></div>
+
+      <div class="campo mt-16">
+        <label for="rec-email">E-mail</label>
+        <input type="email" id="rec-email" placeholder="voce@exemplo.com" autocomplete="email" required />
+      </div>
+
+      <button type="submit" id="btn-enviar-recuperacao" class="btn btn-primario btn-bloco">Enviar link</button>
+
+      <div class="auth-rodape">
+        <button type="button" id="btn-voltar-login" class="btn-link">Voltar para o login</button>
+      </div>
+    </form>
+
+    <form id="form-nova-senha" class="auth-form" hidden novalidate>
+      <h2 class="auth-subtitulo">Definir nova senha</h2>
+      <p class="txt-sub mb-0">Escolha uma nova senha para sua conta.</p>
+      <div id="alerta-nova-senha" class="alerta mt-16" aria-live="polite"></div>
+
+      <div class="campo mt-16">
+        <label for="nova-senha">Nova senha (mínimo 6 caracteres)</label>
+        <input type="password" id="nova-senha" placeholder="Nova senha" autocomplete="new-password" minlength="6" required />
+      </div>
+
+      <div class="campo">
+        <label for="nova-senha-confirma">Confirmar nova senha</label>
+        <input type="password" id="nova-senha-confirma" placeholder="Repita a nova senha" autocomplete="new-password" minlength="6" required />
+      </div>
+
+      <button type="submit" id="btn-salvar-nova-senha" class="btn btn-primario btn-bloco">Salvar nova senha</button>
     </form>
   </main>
 

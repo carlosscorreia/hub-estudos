@@ -6,6 +6,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Dashboard — Hub de Estudos</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/dashboard.css" />
 </head>
@@ -13,30 +16,31 @@
 <body>
   <main class="pagina">
     <div class="container">
-      <section class="boas-vindas" aria-labelledby="nome-aluno">
+      <section class="card-painel boas-vindas" aria-labelledby="nome-aluno">
         <div class="boas-vindas__texto">
           <h1 id="nome-aluno">Olá!</h1>
           <p id="subtitulo-bv">Carregando seus dados...</p>
+          <div id="perfil-resumo" class="perfil-resumo" hidden></div>
         </div>
         <button type="button" id="btn-editar-perfil" class="btn btn-secundario">
           Editar perfil
         </button>
       </section>
 
-      <section id="cards-stats" class="cards-stats" aria-label="Resumo do progresso">
-        <div class="stat-card">
+      <section id="cards-stats" class="cards-stats" hidden aria-label="Resumo do progresso">
+        <div class="card-resumo">
           <span class="stat-card__numero" id="stat-em-andamento">—</span>
           <span class="stat-card__label">Cursos em andamento</span>
         </div>
-        <div class="stat-card">
+        <div class="card-resumo">
           <span class="stat-card__numero" id="stat-concluidos-curso">—</span>
           <span class="stat-card__label">Cursos concluídos</span>
         </div>
-        <div class="stat-card">
+        <div class="card-resumo">
           <span class="stat-card__numero" id="stat-ass-concluidos">—</span>
           <span class="stat-card__label">Assuntos concluídos</span>
         </div>
-        <div class="stat-card">
+        <div class="card-resumo">
           <span class="stat-card__numero" id="stat-progresso-geral">—</span>
           <span class="stat-card__label">Progresso geral</span>
         </div>
@@ -47,7 +51,7 @@
           <h2 id="titulo-meus-cursos">Meus Cursos</h2>
           <div class="controles-cursos">
             <label for="input-busca-cursos" class="sr-only">Buscar curso</label>
-            <input id="input-busca-cursos" class="busca-input" type="search" placeholder="Buscar curso..." />
+            <input id="input-busca-cursos" class="input-controle busca-input" type="search" placeholder="Buscar curso..." />
 
             <button type="button" class="btn-ordem ativo" data-ordem="nome">A-Z</button>
             <button type="button" class="btn-ordem" data-ordem="progresso">Progresso</button>
@@ -61,7 +65,7 @@
           </div>
         </div>
 
-        <div id="alerta-dash" class="alerta"></div>
+        <div id="alerta-dash" class="alerta" aria-live="polite"></div>
         <div id="lista-cursos" class="cursos-grid">
           <div class="carregando">
             <div class="spinner" aria-hidden="true"></div> Carregando cursos...
@@ -78,7 +82,7 @@
         <button type="button" class="modal__fechar" data-fechar-modal="modal-perfil" aria-label="Fechar">×</button>
       </div>
       <form id="form-perfil" novalidate>
-        <div id="alerta-perfil" class="alerta"></div>
+        <div id="alerta-perfil" class="alerta" aria-live="polite"></div>
         <div class="campo">
           <label for="perf-linkedin">LinkedIn (opcional)</label>
           <input type="url" id="perf-linkedin" placeholder="https://linkedin.com/in/seu-perfil" maxlength="200" />
@@ -106,7 +110,7 @@
         <button type="button" class="modal__fechar" data-fechar-modal="modal-curso-personalizado" aria-label="Fechar">×</button>
       </div>
       <form id="form-novo-curso" novalidate>
-        <div id="alerta-novo-curso" class="alerta"></div>
+        <div id="alerta-novo-curso" class="alerta" aria-live="polite"></div>
         <div class="campo">
           <label for="nc-nome">Nome do curso *</label>
           <input type="text" id="nc-nome" placeholder="Ex: Inglês Técnico" maxlength="200" required />
@@ -128,21 +132,6 @@
           <button type="submit" id="btn-criar-curso" class="btn btn-primario">Criar</button>
         </div>
       </form>
-    </div>
-  </div>
-
-  <div id="modal-confirmacao" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="confirmacao-titulo" aria-hidden="true">
-    <div class="modal">
-      <div class="modal__header">
-        <h3 id="confirmacao-titulo" class="modal__titulo">Confirmar ação</h3>
-        <button type="button" class="modal__fechar" data-fechar-modal="modal-confirmacao" aria-label="Fechar">×</button>
-      </div>
-      <p id="confirmacao-mensagem" class="modal__mensagem"></p>
-      <p id="confirmacao-descricao" class="txt-sub"></p>
-      <div class="modal__acoes">
-        <button type="button" id="confirmacao-cancelar" class="btn btn-ghost">Cancelar</button>
-        <button type="button" id="confirmacao-ok" class="btn btn-perigo">Confirmar</button>
-      </div>
     </div>
   </div>
 

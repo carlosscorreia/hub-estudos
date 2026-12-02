@@ -76,6 +76,16 @@ body.auth-pagina {
   display: block;
 }
 
+.auth-rodape {
+  margin-top: 14px;
+  text-align: center;
+}
+
+.auth-subtitulo {
+  font-size: 1rem;
+  margin-bottom: 8px;
+}
+
 @media (max-width: 480px) {
   .auth-card {
     padding: 22px 18px;
