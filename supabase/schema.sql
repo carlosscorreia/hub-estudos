@@ -9,7 +9,7 @@ create table if not exists public.perfis (
   nome text not null check (char_length(trim(nome)) between 2 and 100),
   email text not null unique,
   role text not null default 'aluno' check (role in ('aluno', 'admin')),
-  linkedin text check (linkedin is null or char_length(linkedin) <= 200),
+  linkedin text,
   meta_horas_semana integer check (meta_horas_semana is null or (meta_horas_semana >= 1 and meta_horas_semana <= 168)),
   bio text check (bio is null or char_length(bio) <= 500),
   criado_em timestamptz not null default now()
@@ -22,10 +22,10 @@ create table if not exists public.cursos (
   instituicao text check (instituicao is null or char_length(instituicao) <= 200),
   data_inicio date default current_date,
   previsao date,
-  status text not null default 'em andamento' check (status in ('não iniciado', 'em andamento', 'concluído')),
+  status text not null default 'não iniciado' check (status in ('não iniciado', 'em andamento', 'concluído')),
   origem text not null default 'personalizado' check (origem in ('catalogo', 'personalizado')),
   nota_final numeric(4, 2) check (nota_final is null or (nota_final >= 0 and nota_final <= 10)),
-  certificado_url text check (certificado_url is null or char_length(certificado_url) <= 500),
+  certificado_url text,
   criado_em timestamptz not null default now()
 );
 
@@ -71,6 +71,74 @@ create index if not exists idx_catalogo_aprovado_origem on public.catalogo_curso
 
 -- ─── Funções auxiliares e triggers ────────────────────────
 
+create or replace function public.catalogo_materias_valido(p_materias jsonb)
+returns boolean
+language plpgsql
+immutable
+set search_path = public
+as $$
+declare
+  v_materia jsonb;
+  v_assunto jsonb;
+begin
+  if p_materias is null or jsonb_typeof(p_materias) <> 'array' then
+    return false;
+  end if;
+
+  if jsonb_array_length(p_materias) > 50 then
+    return false;
+  end if;
+
+  for v_materia in select value from jsonb_array_elements(p_materias)
+  loop
+    if jsonb_typeof(v_materia) <> 'object' then
+      return false;
+    end if;
+
+    if jsonb_typeof(v_materia -> 'nome') <> 'string'
+       or char_length(trim(v_materia ->> 'nome')) not between 1 and 200 then
+      return false;
+    end if;
+
+    if jsonb_typeof(v_materia -> 'assuntos') <> 'array'
+       or jsonb_array_length(v_materia -> 'assuntos') > 100 then
+      return false;
+    end if;
+
+    for v_assunto in select value from jsonb_array_elements(v_materia -> 'assuntos')
+    loop
+      if jsonb_typeof(v_assunto) <> 'string'
+         or char_length(trim(v_assunto #>> '{}')) not between 1 and 200 then
+        return false;
+      end if;
+    end loop;
+  end loop;
+
+  return true;
+end;
+$$;
+
+alter table public.perfis
+  drop constraint if exists perfis_linkedin_http_check;
+alter table public.perfis
+  add constraint perfis_linkedin_http_check
+  check (linkedin is null or (char_length(linkedin) <= 200 and linkedin ~* '^https?://.+'));
+
+alter table public.cursos
+  alter column status set default 'não iniciado';
+
+alter table public.cursos
+  drop constraint if exists cursos_certificado_url_http_check;
+alter table public.cursos
+  add constraint cursos_certificado_url_http_check
+  check (certificado_url is null or (char_length(certificado_url) <= 500 and certificado_url ~* '^https?://.+'));
+
+alter table public.catalogo_cursos
+  drop constraint if exists catalogo_cursos_materias_validas_check;
+alter table public.catalogo_cursos
+  add constraint catalogo_cursos_materias_validas_check
+  check (public.catalogo_materias_valido(materias));
+
 -- SECURITY DEFINER evita recursão infinita ao consultar public.perfis dentro de políticas RLS
 create or replace function public.is_admin()
 returns boolean
@@ -86,16 +154,25 @@ as $$
   );
 $$;
 
-create or replace function public.current_user_role()
-returns text
+create or replace function public.perfil_campos_protegidos_intactos(
+  p_role text,
+  p_email text,
+  p_criado_em timestamptz
+)
+returns boolean
 language sql
 stable
 security definer
 set search_path = public
 as $$
-  select role
-  from public.perfis
-  where id = auth.uid();
+  select exists (
+    select 1
+    from public.perfis
+    where id = auth.uid()
+      and role = p_role
+      and email = p_email
+      and criado_em = p_criado_em
+  );
 $$;
 
 -- Cria o perfil do aluno automaticamente no cadastro do Supabase Auth (sempre com role 'aluno')
@@ -241,6 +318,86 @@ create trigger trg_materias_delete_sync_curso
   after delete on public.materias
   for each row execute function public.sync_status_apos_delete_materia();
 
+create or replace function public.clonar_curso_catalogo(
+  p_catalogo_id uuid,
+  p_data_inicio date default current_date
+)
+returns uuid
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_catalogo public.catalogo_cursos%rowtype;
+  v_curso_id uuid;
+  v_materia jsonb;
+  v_materia_id uuid;
+  v_mat_ordem integer := 0;
+  v_assunto text;
+  v_ass_ordem integer;
+begin
+  if v_uid is null then
+    raise exception 'Usuário não autenticado.' using errcode = '42501';
+  end if;
+
+  select *
+  into v_catalogo
+  from public.catalogo_cursos
+  where id = p_catalogo_id and aprovado = true;
+
+  if not found then
+    raise exception 'Curso do catálogo não encontrado ou indisponível.' using errcode = 'P0002';
+  end if;
+
+  insert into public.cursos (aluno_id, nome, instituicao, data_inicio, origem, status)
+  values (
+    v_uid,
+    v_catalogo.nome,
+    v_catalogo.instituicao_padrao,
+    coalesce(p_data_inicio, current_date),
+    'catalogo',
+    'não iniciado'
+  )
+  returning id into v_curso_id;
+
+  for v_materia in select value from jsonb_array_elements(v_catalogo.materias)
+  loop
+    if jsonb_typeof(v_materia -> 'nome') = 'string' and char_length(trim(v_materia ->> 'nome')) > 0 then
+      insert into public.materias (curso_id, nome, status, ordem)
+      values (v_curso_id, trim(v_materia ->> 'nome'), 'não iniciada', v_mat_ordem)
+      returning id into v_materia_id;
+
+      v_ass_ordem := 0;
+      for v_assunto in
+        select value #>> '{}' from jsonb_array_elements(coalesce(v_materia -> 'assuntos', '[]'::jsonb))
+      loop
+        if char_length(trim(coalesce(v_assunto, ''))) > 0 then
+          insert into public.assuntos (materia_id, titulo, status, prioridade, ordem)
+          values (v_materia_id, trim(v_assunto), 'não iniciado', 'média', v_ass_ordem);
+          v_ass_ordem := v_ass_ordem + 1;
+        end if;
+      end loop;
+
+      v_mat_ordem := v_mat_ordem + 1;
+    end if;
+  end loop;
+
+  return v_curso_id;
+end;
+$$;
+
+revoke all on function public.is_admin() from public, anon;
+grant execute on function public.is_admin() to authenticated;
+
+revoke all on function public.perfil_campos_protegidos_intactos(text, text, timestamptz) from public, anon;
+grant execute on function public.perfil_campos_protegidos_intactos(text, text, timestamptz) to authenticated;
+
+revoke all on function public.recalcular_status_curso(uuid) from public, anon, authenticated;
+
+revoke all on function public.clonar_curso_catalogo(uuid, date) from public, anon;
+grant execute on function public.clonar_curso_catalogo(uuid, date) to authenticated;
+
 -- ─── Row-Level Security (RLS) ─────────────────────────────
 
 alter table public.perfis enable row level security;
@@ -261,7 +418,12 @@ create policy "perfis_update_proprio_sem_escalar_role"
   on public.perfis for update
   to authenticated
   using (auth.uid() = id)
-  with check (auth.uid() = id and role = public.current_user_role());
+  with check (
+    auth.uid() = id
+    and public.perfil_campos_protegidos_intactos(role, email, criado_em)
+  );
+
+drop function if exists public.current_user_role();
 
 -- cursos
 drop policy if exists "cursos_select_dono_ou_admin" on public.cursos;
@@ -418,6 +580,7 @@ create policy "catalogo_insert_comunidade_pendente"
     auth.uid() = criado_por
     and origem = 'comunidade'
     and aprovado = false
+    and jsonb_array_length(materias) >= 1
   );
 
 drop policy if exists "catalogo_update_admin" on public.catalogo_cursos;
