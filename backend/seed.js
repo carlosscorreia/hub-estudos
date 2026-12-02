@@ -1,5 +1,5 @@
 require('dotenv').config();
-const { criarSupabaseAdmin } = require('./config/supabase');
+const { criarSupabaseAdmin } = require('./server');
 
 const CURSOS_INICIAIS = [
   {
@@ -50,6 +50,25 @@ const CURSOS_INICIAIS = [
   }
 ];
 
+async function buscarUsuarioAuthPorEmail(supabaseAdmin, emailNormalizado) {
+  let page = 1;
+  const perPage = 200;
+
+  while (true) {
+    const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage });
+    if (error) {
+      throw new Error(`Erro ao listar usuários no Auth: ${error.message}`);
+    }
+
+    const users = data?.users || [];
+    const encontrado = users.find(u => (u.email || '').trim().toLowerCase() === emailNormalizado);
+    if (encontrado) return encontrado;
+
+    if (users.length < perPage) return null;
+    page += 1;
+  }
+}
+
 async function garantirAdmin(supabaseAdmin, email, senha) {
   const emailNormalizado = email.trim().toLowerCase();
 
@@ -74,18 +93,28 @@ async function garantirAdmin(supabaseAdmin, email, senha) {
     });
 
     if (criaError) {
-      throw new Error(`Erro ao criar usuário administrador: ${criaError.message}`);
-    }
-    userId = criado.user.id;
-  } else {
-    const { error: atualizaAuthError } = await supabaseAdmin.auth.admin.updateUserById(userId, {
-      password: senha,
-      email_confirm: true
-    });
+      const jaCadastrado = /already|registered|exists/i.test(criaError.message || '');
+      if (!jaCadastrado) {
+        throw new Error(`Erro ao criar usuário administrador: ${criaError.message}`);
+      }
 
-    if (atualizaAuthError) {
-      throw new Error(`Erro ao atualizar senha do administrador: ${atualizaAuthError.message}`);
+      const usuarioExistente = await buscarUsuarioAuthPorEmail(supabaseAdmin, emailNormalizado);
+      if (!usuarioExistente) {
+        throw new Error(`Erro ao criar usuário administrador: ${criaError.message}`);
+      }
+      userId = usuarioExistente.id;
+    } else {
+      userId = criado.user.id;
     }
+  }
+
+  const { error: atualizaAuthError } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+    password: senha,
+    email_confirm: true
+  });
+
+  if (atualizaAuthError) {
+    throw new Error(`Erro ao atualizar acesso do administrador: ${atualizaAuthError.message}`);
   }
 
   const { error: perfilError } = await supabaseAdmin
@@ -106,22 +135,29 @@ async function garantirAdmin(supabaseAdmin, email, senha) {
 }
 
 async function popularCatalogo(supabaseAdmin) {
-  const { error: deleteError } = await supabaseAdmin
+  const { data: existentes, error: buscaError } = await supabaseAdmin
     .from('catalogo_cursos')
-    .delete()
+    .select('nome')
     .eq('origem', 'sistema');
 
-  if (deleteError) {
-    throw new Error(`Erro ao limpar catálogo do sistema: ${deleteError.message}`);
+  if (buscaError) {
+    throw new Error(`Erro ao consultar catálogo do sistema: ${buscaError.message}`);
   }
 
-  const { error: insertError } = await supabaseAdmin
-    .from('catalogo_cursos')
-    .insert(CURSOS_INICIAIS);
+  const nomesExistentes = new Set((existentes || []).map(c => c.nome));
+  const cursosFaltantes = CURSOS_INICIAIS.filter(c => !nomesExistentes.has(c.nome));
 
-  if (insertError) {
-    throw new Error(`Erro ao inserir cursos iniciais no catálogo: ${insertError.message}`);
+  if (cursosFaltantes.length) {
+    const { error: insertError } = await supabaseAdmin
+      .from('catalogo_cursos')
+      .insert(cursosFaltantes);
+
+    if (insertError) {
+      throw new Error(`Erro ao inserir cursos iniciais no catálogo: ${insertError.message}`);
+    }
   }
+
+  return cursosFaltantes.length;
 }
 
 async function seed() {
@@ -130,7 +166,7 @@ async function seed() {
     process.exit(1);
   }
 
-  const adminEmail = process.env.ADMIN_SEED_EMAIL || 'admin@hubEstudos.com';
+  const adminEmail = process.env.ADMIN_SEED_EMAIL || 'admin@hubestudos.com';
   const adminSenha = process.env.ADMIN_SEED_PASSWORD;
   if (!adminSenha || adminSenha.length < 6) {
     console.error('Defina ADMIN_SEED_PASSWORD (mínimo 6 caracteres) no .env antes de executar o seed.');
@@ -140,10 +176,10 @@ async function seed() {
   try {
     const supabaseAdmin = criarSupabaseAdmin();
     await garantirAdmin(supabaseAdmin, adminEmail, adminSenha);
-    await popularCatalogo(supabaseAdmin);
+    const inseridos = await popularCatalogo(supabaseAdmin);
 
     console.log(`Administrador configurado: ${adminEmail.trim().toLowerCase()}`);
-    console.log(`${CURSOS_INICIAIS.length} cursos iniciais configurados no catálogo.`);
+    console.log(`${inseridos} novo(s) curso(s) inserido(s) no catálogo do sistema.`);
     console.log('Seed concluído com sucesso.');
   } catch (err) {
     console.error('Erro ao executar seed:', err.message);
@@ -155,4 +191,4 @@ if (require.main === module) {
   seed();
 }
 
-module.exports = { CURSOS_INICIAIS, seed };
+module.exports = { CURSOS_INICIAIS, popularCatalogo, seed };
