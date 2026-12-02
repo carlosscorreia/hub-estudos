@@ -1,17 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  badgeStatus,
   calcularProgresso,
+  dataLocalHojeIso,
+  dotStatus,
   escaparHtml,
   formatarData,
   gerarTextoRelatorio,
   ordenarPorOrdemECriacao,
   proximoStatusAssunto,
+  sanitizarNomeArquivo,
   traduzirErroSupabase,
   validarEmail,
   validarMetaHoras,
   validarNotaFinal,
-  validarUrlHttp
+  validarUrlHttp,
+  validarUuid
 } from '../frontend/js/utils.js';
 
 test('escaparHtml neutraliza caracteres especiais', () => {
@@ -35,14 +40,18 @@ test('calcularProgresso retorna percentual arredondado ou zero sem assuntos', ()
   );
 });
 
-test('formatarData formata datas ISO simples e trata valores vazios', () => {
+test('formatarData e dataLocalHojeIso formatam datas corretamente', () => {
   assert.equal(formatarData(''), '—');
   assert.equal(formatarData('2026-04-09'), '09/04/2026');
+  assert.equal(dataLocalHojeIso(new Date(2026, 11, 2, 23, 30, 0)), '2026-12-02');
 });
 
-test('validações de e-mail, URL, meta semanal e nota final', () => {
+test('validações de e-mail, UUID, URL, meta semanal, nota final e nome de arquivo', () => {
   assert.equal(validarEmail('aluno@exemplo.com'), true);
   assert.equal(validarEmail('invalido'), false);
+
+  assert.equal(validarUuid('11111111-1111-1111-1111-111111111111'), true);
+  assert.equal(validarUuid('nao-e-uuid'), false);
 
   assert.equal(validarUrlHttp(''), true);
   assert.equal(validarUrlHttp('https://linkedin.com/in/teste'), true);
@@ -58,9 +67,12 @@ test('validações de e-mail, URL, meta semanal e nota final', () => {
   assert.deepEqual(validarNotaFinal('8.75'), { valido: true, valor: 8.75 });
   assert.equal(validarNotaFinal('10.5').valido, false);
   assert.equal(validarNotaFinal('-1').valido, false);
+
+  assert.equal(sanitizarNomeArquivo('João / Silva: Teste!'), 'joao-silva-teste');
+  assert.equal(sanitizarNomeArquivo('   '), 'aluno');
 });
 
-test('ordenarPorOrdemECriacao e proximoStatusAssunto mantêm sequência esperada', () => {
+test('ordenarPorOrdemECriacao, proximoStatusAssunto e helpers visuais de status', () => {
   const ordenados = ordenarPorOrdemECriacao([
     { id: 'b', ordem: 2, criado_em: '2026-01-01' },
     { id: 'a', ordem: 1, criado_em: '2026-01-02' },
@@ -71,6 +83,9 @@ test('ordenarPorOrdemECriacao e proximoStatusAssunto mantêm sequência esperada
   assert.equal(proximoStatusAssunto('não iniciado'), 'em andamento');
   assert.equal(proximoStatusAssunto('em andamento'), 'concluído');
   assert.equal(proximoStatusAssunto('concluído'), 'não iniciado');
+
+  assert.match(badgeStatus('concluída'), /badge-concluido/);
+  assert.match(dotStatus('não iniciada'), /status-dot--nao-iniciado/);
 });
 
 test('gerarTextoRelatorio monta resumo completo do progresso', () => {
@@ -104,7 +119,24 @@ test('gerarTextoRelatorio monta resumo completo do progresso', () => {
   assert.match(texto, /Progresso geral: 100%/);
 });
 
-test('traduzirErroSupabase converte erros comuns para PT-BR', () => {
+test('traduzirErroSupabase converte erros Auth e códigos Postgres/PostgREST para PT-BR', () => {
   assert.equal(traduzirErroSupabase({ message: 'Invalid login credentials' }), 'E-mail ou senha incorretos.');
   assert.equal(traduzirErroSupabase({ message: 'User already registered' }), 'Este e-mail já está cadastrado.');
+  assert.equal(traduzirErroSupabase({ message: 'New password should be different from the old password.' }), 'A nova senha deve ser diferente da senha atual.');
+  assert.equal(traduzirErroSupabase({ message: 'Email link is invalid or has expired otp' }), 'O link de verificação é inválido ou expirou. Solicite um novo.');
+  assert.equal(traduzirErroSupabase({ code: '22P02' }), 'Identificador ou valor informado em formato inválido.');
+  assert.equal(traduzirErroSupabase({ code: '42501' }), 'Você não tem permissão para realizar esta operação.');
+  assert.equal(traduzirErroSupabase({ code: 'P0002' }), 'Curso do catálogo não encontrado ou indisponível.');
+  assert.equal(
+    traduzirErroSupabase(new TypeError('Failed to fetch')),
+    'Não foi possível conectar ao servidor. Verifique sua conexão.'
+  );
+  assert.equal(
+    traduzirErroSupabase(new TypeError('Cannot read properties of null'), 'Falha interna.'),
+    'Falha interna.'
+  );
+  assert.equal(
+    traduzirErroSupabase({ message: 'new row violates row-level security policy' }, 'Erro ao salvar.'),
+    'Erro ao salvar.'
+  );
 });

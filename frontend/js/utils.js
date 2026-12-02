@@ -1,5 +1,29 @@
 const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const REGEX_URL_HTTP = /^https?:\/\/.+/i;
+const REGEX_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const MAPA_CLASSE_STATUS = {
+  'concluído': 'concluido',
+  'concluída': 'concluido',
+  'em andamento': 'andamento',
+  'não iniciado': 'nao-iniciado',
+  'não iniciada': 'nao-iniciado'
+};
+
+const MAPA_CLASSE_PRIORIDADE = {
+  alta: 'alta',
+  'média': 'media',
+  baixa: 'baixa'
+};
+
+const MAPA_ERROS_CODIGO = {
+  '22P02': 'Identificador ou valor informado em formato inválido.',
+  '23505': 'Já existe um registro com esses dados.',
+  '23514': 'Os dados informados não atendem às regras de validação.',
+  '42501': 'Você não tem permissão para realizar esta operação.',
+  PGRST116: 'Registro não encontrado.',
+  P0002: 'Curso do catálogo não encontrado ou indisponível.'
+};
 
 export function escaparHtml(str) {
   return String(str ?? '')
@@ -26,6 +50,17 @@ export function formatarData(iso) {
   }
   const data = new Date(iso);
   return Number.isNaN(data.getTime()) ? String(iso) : data.toLocaleDateString('pt-BR');
+}
+
+export function dataLocalHojeIso(data = new Date()) {
+  const ano = data.getFullYear();
+  const mes = String(data.getMonth() + 1).padStart(2, '0');
+  const dia = String(data.getDate()).padStart(2, '0');
+  return `${ano}-${mes}-${dia}`;
+}
+
+export function validarUuid(id) {
+  return typeof id === 'string' && REGEX_UUID.test(id.trim());
 }
 
 export function validarEmail(email) {
@@ -59,6 +94,17 @@ export function validarNotaFinal(valor) {
   return { valido: true, valor: Math.round(nota * 100) / 100 };
 }
 
+export function sanitizarNomeArquivo(texto, fallback = 'aluno') {
+  const limpo = String(texto ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
+  return limpo || fallback;
+}
+
 export function ordenarPorOrdemECriacao(itens) {
   return [...(itens || [])].sort((a, b) => {
     const diffOrdem = (a.ordem ?? 0) - (b.ordem ?? 0);
@@ -74,34 +120,17 @@ export function proximoStatusAssunto(statusAtual) {
 }
 
 export function badgeStatus(status) {
-  const mapa = {
-    'concluído': 'concluido',
-    'concluída': 'concluido',
-    'em andamento': 'andamento',
-    'não iniciado': 'nao-iniciado',
-    'não iniciada': 'nao-iniciado'
-  };
-  return `<span class="badge badge-${mapa[status] || 'nao-iniciado'}">${escaparHtml(status)}</span>`;
+  const sufixo = MAPA_CLASSE_STATUS[status] || 'nao-iniciado';
+  return `<span class="badge badge-${sufixo}">${escaparHtml(status)}</span>`;
 }
 
 export function badgePrioridade(prioridade) {
-  const mapa = {
-    alta: 'alta',
-    'média': 'media',
-    baixa: 'baixa'
-  };
-  return `<span class="badge badge-${mapa[prioridade] || 'media'}">${escaparHtml(prioridade)}</span>`;
+  return `<span class="badge badge-${MAPA_CLASSE_PRIORIDADE[prioridade] || 'media'}">${escaparHtml(prioridade)}</span>`;
 }
 
 export function dotStatus(status) {
-  const mapa = {
-    'concluído': 'concluido',
-    'concluída': 'concluido',
-    'em andamento': 'andamento',
-    'não iniciado': 'nao-iniciado',
-    'não iniciada': 'nao-iniciado'
-  };
-  return `<span class="status-dot status-dot--${mapa[status] || 'nao-iniciado'}" aria-hidden="true"></span>`;
+  const sufixo = MAPA_CLASSE_STATUS[status] || 'nao-iniciado';
+  return `<span class="status-dot status-dot--${sufixo}" aria-hidden="true"></span>`;
 }
 
 export function gerarTextoRelatorio(perfil, cursos, dataGeracao = new Date().toLocaleDateString('pt-BR')) {
@@ -119,11 +148,10 @@ export function gerarTextoRelatorio(perfil, cursos, dataGeracao = new Date().toL
 
   for (const curso of cursos) {
     const pct = calcularProgresso(curso);
-    const dataInicio = curso.data_inicio || curso.dataInicio;
     linhas.push('============================================================');
     linhas.push(`CURSO: ${curso.nome}`);
     linhas.push(`Instituição: ${curso.instituicao || 'não informada'}`);
-    if (dataInicio) linhas.push(`Início: ${formatarData(dataInicio)}`);
+    if (curso.data_inicio) linhas.push(`Início: ${formatarData(curso.data_inicio)}`);
     if (curso.previsao) linhas.push(`Previsão: ${formatarData(curso.previsao)}`);
     if (curso.nota_final !== null && curso.nota_final !== undefined) {
       linhas.push(`Nota final: ${curso.nota_final}`);
@@ -158,17 +186,38 @@ export function gerarTextoRelatorio(perfil, cursos, dataGeracao = new Date().toL
 }
 
 export function traduzirErroSupabase(err, fallback = 'Ocorreu um erro inesperado.') {
-  const msg = String(err?.message || '').toLowerCase();
+  const codigo = String(err?.code || '');
+  if (MAPA_ERROS_CODIGO[codigo]) return MAPA_ERROS_CODIGO[codigo];
+
+  const msgOriginal = String(err?.message || '').trim();
+  const msg = msgOriginal.toLowerCase();
   if (!msg) return fallback;
+
+  if (msg.includes('failed to fetch') || msg.includes('network')) {
+    return 'Não foi possível conectar ao servidor. Verifique sua conexão.';
+  }
+  if (['TypeError', 'ReferenceError', 'SyntaxError'].includes(err?.name)) {
+    return fallback;
+  }
   if (msg.includes('invalid login credentials')) return 'E-mail ou senha incorretos.';
   if (msg.includes('email not confirmed')) return 'Confirme seu e-mail antes de entrar.';
   if (msg.includes('user already registered')) return 'Este e-mail já está cadastrado.';
   if (msg.includes('password should be at least')) return 'A senha deve ter pelo menos 6 caracteres.';
+  if (msg.includes('different from the old password') || msg.includes('same_password')) {
+    return 'A nova senha deve ser diferente da senha atual.';
+  }
+  if (msg.includes('auth session missing') || msg.includes('session_not_found')) {
+    return 'Sessão de recuperação inválida ou expirada. Solicite um novo link.';
+  }
+  if ((msg.includes('token') || msg.includes('otp')) && (msg.includes('expired') || msg.includes('invalid'))) {
+    return 'O link de verificação é inválido ou expirou. Solicite um novo.';
+  }
   if (msg.includes('rate limit') || msg.includes('too many requests')) {
     return 'Muitas tentativas em sequência. Aguarde alguns instantes e tente novamente.';
   }
-  if (msg.includes('failed to fetch') || msg.includes('network')) {
-    return 'Não foi possível conectar ao servidor. Verifique sua conexão.';
+  if (/violates|invalid input syntax|permission denied|jwt|pgrst/i.test(msg)) {
+    return fallback;
   }
-  return err.message || fallback;
+
+  return msgOriginal || fallback;
 }
