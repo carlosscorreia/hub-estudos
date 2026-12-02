@@ -1,3 +1,5 @@
+import { obterSessaoEPerfil } from './api.js';
+import { atualizarNomeHeader, renderizarHeader } from './header.js';
 import {
   abrirModal,
   comCarregamento,
@@ -5,31 +7,38 @@ import {
   fecharModal,
   limparAlerta,
   mostrarAlerta,
-  obterSessaoEPerfil,
-  tratarErro
-} from './api.js';
-import { renderizarHeader } from './header.js';
-import { escaparHtml } from './utils.js';
+  renderizarEstadoErro
+} from './ui.js';
+import { dataLocalHojeIso, escaparHtml, traduzirErroSupabase } from './utils.js';
 
 let contexto = null;
 let catalogoCompleto = [];
 let cursosPersonalizados = [];
+let meusEnviosNomes = new Set();
 let cursoParaAdd = null;
 let cursoParaEnviar = null;
 
 async function iniciarCatalogo() {
   configurarModais();
+  renderizarHeader({ paginaAtiva: 'catalogo' });
 
   try {
     contexto = await obterSessaoEPerfil();
     if (!contexto) return;
 
-    renderizarHeader('catalogo', contexto.perfil.nome);
+    atualizarNomeHeader(contexto.perfil.nome);
     registrarEventos();
     await carregarCatalogo();
   } catch (err) {
-    mostrarAlerta('alerta-cat', tratarErro(err, 'Erro ao carregar catálogo.'));
+    const msg = traduzirErroSupabase(err, 'Erro ao carregar catálogo.');
+    mostrarAlerta('alerta-cat', msg);
+    renderizarErroCatalogo(msg, () => window.location.reload());
   }
+}
+
+function renderizarErroCatalogo(mensagem, aoTentar = carregarCatalogo) {
+  renderizarEstadoErro(document.getElementById('grid-sistema'), mensagem, { aoTentar });
+  renderizarEstadoErro(document.getElementById('grid-comunidade'), mensagem, { aoTentar });
 }
 
 async function carregarCatalogo() {
@@ -40,8 +49,8 @@ async function carregarCatalogo() {
       await Promise.all([
         supabase
           .from('catalogo_cursos')
-          .select('id, nome, categoria, instituicao_padrao, origem, materias, criado_em')
-          .eq('aprovado', true)
+          .select('id, nome, categoria, instituicao_padrao, origem, aprovado, criado_por, materias, criado_em')
+          .or(`aprovado.eq.true,criado_por.eq.${perfil.id}`)
           .order('nome', { ascending: true }),
         supabase
           .from('cursos')
@@ -54,27 +63,50 @@ async function carregarCatalogo() {
     if (catError) throw catError;
     if (meusError) throw meusError;
 
-    catalogoCompleto = catData || [];
+    const registros = catData || [];
+    catalogoCompleto = registros.filter(c => c.aprovado);
+    meusEnviosNomes = new Set(
+      registros
+        .filter(c => c.criado_por === perfil.id)
+        .map(c => c.nome.trim().toLowerCase())
+    );
     cursosPersonalizados = meusData || [];
 
-    renderizarCatalogos(catalogoCompleto);
+    atualizarOpcoesCategoria();
+    filtrarCatalogo();
   } catch (err) {
-    mostrarAlerta('alerta-cat', `Erro ao carregar catálogo: ${tratarErro(err)}`);
+    const msg = `Erro ao carregar catálogo: ${traduzirErroSupabase(err)}`;
+    mostrarAlerta('alerta-cat', msg);
+    renderizarErroCatalogo(msg);
   }
 }
 
-function renderizarCatalogos(cursos) {
+function atualizarOpcoesCategoria() {
+  const select = document.getElementById('select-categoria');
+  const valorAnterior = select.value || 'Todos';
+  const categorias = new Set(['Técnico', 'Livre']);
+
+  for (const curso of catalogoCompleto) {
+    if (curso.categoria) categorias.add(curso.categoria);
+  }
+
+  const ordenadas = [...categorias].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  select.innerHTML = [
+    '<option value="Todos">Todas as categorias</option>',
+    ...ordenadas.map(cat => `<option value="${escaparHtml(cat)}">${escaparHtml(cat)}</option>`)
+  ].join('');
+
+  select.value = categorias.has(valorAnterior) ? valorAnterior : 'Todos';
+}
+
+function renderizarCatalogos(cursos, filtrando = false) {
   const sistema = cursos.filter(c => c.origem === 'sistema');
   const comunidade = cursos.filter(c => c.origem === 'comunidade');
 
-  renderizarGrid('grid-senai', sistema);
-  renderizarGrid('grid-comunidade', comunidade);
+  renderizarGrid('grid-sistema', sistema, filtrando);
+  renderizarGrid('grid-comunidade', comunidade, filtrando);
 
   const divResultado = document.getElementById('resultado-busca');
-  const busca = document.getElementById('input-busca').value.trim();
-  const categoria = document.getElementById('select-categoria').value;
-  const filtrando = Boolean(busca || categoria !== 'Todos');
-
   if (filtrando) {
     divResultado.hidden = false;
     divResultado.textContent = `${cursos.length} curso${cursos.length !== 1 ? 's' : ''} encontrado${cursos.length !== 1 ? 's' : ''}`;
@@ -83,11 +115,14 @@ function renderizarCatalogos(cursos) {
   }
 }
 
-function renderizarGrid(idGrid, cursos) {
+function renderizarGrid(idGrid, cursos, filtrando = false) {
   const grid = document.getElementById(idGrid);
 
   if (!cursos.length) {
-    grid.innerHTML = '<div class="comunidade-vazio">Nenhum curso disponível nesta seção ainda.</div>';
+    const mensagem = filtrando
+      ? 'Nenhum curso encontrado nesta seção com os filtros atuais.'
+      : 'Nenhum curso disponível nesta seção ainda.';
+    grid.innerHTML = `<div class="estado-vazio"><p>${mensagem}</p></div>`;
     return;
   }
 
@@ -135,6 +170,7 @@ function renderizarGrid(idGrid, cursos) {
 function filtrarCatalogo() {
   const busca = document.getElementById('input-busca').value.trim().toLowerCase();
   const categoria = document.getElementById('select-categoria').value;
+  const filtrando = Boolean(busca || categoria !== 'Todos');
 
   const filtrados = catalogoCompleto.filter(c => {
     const nomeOk = !busca || c.nome.toLowerCase().includes(busca);
@@ -142,13 +178,13 @@ function filtrarCatalogo() {
     return nomeOk && catOk;
   });
 
-  renderizarCatalogos(filtrados);
+  renderizarCatalogos(filtrados, filtrando);
 }
 
 function limparFiltros() {
   document.getElementById('input-busca').value = '';
   document.getElementById('select-categoria').value = 'Todos';
-  renderizarCatalogos(catalogoCompleto);
+  filtrarCatalogo();
 }
 
 function prepararAdd(cursoId) {
@@ -167,73 +203,26 @@ async function confirmarAddCurso() {
 
   await comCarregamento(botao, 'Adicionando...', async () => {
     try {
-      const { supabase, perfil } = contexto;
+      const { supabase } = contexto;
       const cursoOrigem = cursoParaAdd;
 
-      const { data: novoCurso, error: cursoError } = await supabase
-        .from('cursos')
-        .insert({
-          aluno_id: perfil.id,
-          nome: cursoOrigem.nome,
-          instituicao: cursoOrigem.instituicao_padrao || null,
-          data_inicio: new Date().toISOString().split('T')[0],
-          origem: 'catalogo',
-          status: 'não iniciado'
-        })
-        .select('id')
-        .single();
+      const { data: novoCursoId, error } = await supabase.rpc('clonar_curso_catalogo', {
+        p_catalogo_id: cursoOrigem.id,
+        p_data_inicio: dataLocalHojeIso()
+      });
 
-      if (cursoError) throw cursoError;
-
-      const materiasOrigem = Array.isArray(cursoOrigem.materias) ? cursoOrigem.materias : [];
-      if (materiasOrigem.length) {
-        const materiasParaInserir = materiasOrigem
-          .filter(m => m && typeof m.nome === 'string' && m.nome.trim())
-          .map((m, idx) => ({
-            curso_id: novoCurso.id,
-            nome: m.nome.trim(),
-            status: 'não iniciada',
-            ordem: idx
-          }));
-
-        if (materiasParaInserir.length) {
-          const { data: materiasCriadas, error: matError } = await supabase
-            .from('materias')
-            .insert(materiasParaInserir)
-            .select('id, ordem');
-
-          if (matError) throw matError;
-
-          const assuntosParaInserir = [];
-          for (const matCriada of materiasCriadas || []) {
-            const listaAssuntos = materiasOrigem[matCriada.ordem]?.assuntos || [];
-            listaAssuntos.forEach((titulo, ordemAssunto) => {
-              if (typeof titulo === 'string' && titulo.trim()) {
-                assuntosParaInserir.push({
-                  materia_id: matCriada.id,
-                  titulo: titulo.trim(),
-                  status: 'não iniciado',
-                  prioridade: 'média',
-                  ordem: ordemAssunto
-                });
-              }
-            });
-          }
-
-          if (assuntosParaInserir.length) {
-            const { error: assError } = await supabase.from('assuntos').insert(assuntosParaInserir);
-            if (assError) throw assError;
-          }
-        }
-      }
+      if (error) throw error;
 
       fecharModal('modal-confirmar-add');
-      mostrarAlerta('alerta-cat', `"${cursoOrigem.nome}" adicionado com sucesso!`, 'sucesso');
-      setTimeout(() => {
-        window.location.href = `curso.html?cursoId=${novoCurso.id}`;
-      }, 900);
+
+      const banner = document.getElementById('banner-curso-adicionado');
+      document.getElementById('texto-curso-adicionado').textContent =
+        `"${cursoOrigem.nome}" foi adicionado ao seu dashboard.`;
+      document.getElementById('link-abrir-adicionado').href = `curso.html?cursoId=${encodeURIComponent(novoCursoId)}`;
+      banner.hidden = false;
+      banner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     } catch (err) {
-      mostrarAlerta('alerta-confirm-add', tratarErro(err, 'Erro ao adicionar curso.'));
+      mostrarAlerta('alerta-confirm-add', traduzirErroSupabase(err, 'Erro ao adicionar curso.'));
     }
   });
 }
@@ -241,24 +230,31 @@ async function confirmarAddCurso() {
 function abrirCompartilhar() {
   cursoParaEnviar = null;
   limparAlerta('alerta-comp');
+  document.getElementById('form-compartilhar')?.reset();
 
   const lista = document.getElementById('lista-meus-cursos');
   const btnEnviar = document.getElementById('btn-enviar-comunidade');
+  const cursosElegiveis = cursosPersonalizados.filter(c => (c.materias || []).length > 0);
+  const temDisponivel = cursosElegiveis.some(c => !meusEnviosNomes.has(c.nome.trim().toLowerCase()));
 
-  if (!cursosPersonalizados.length) {
+  btnEnviar.disabled = !temDisponivel;
+
+  if (!cursosElegiveis.length) {
     lista.innerHTML = `
       <p class="estado-vazio-inline">
-        Você não tem cursos personalizados para compartilhar.<br>
-        Crie um curso personalizado no dashboard primeiro.
+        Você não tem cursos personalizados com matérias cadastradas para compartilhar.<br>
+        Crie um curso no dashboard e adicione pelo menos uma matéria antes de enviar.
       </p>`;
-    btnEnviar.disabled = true;
   } else {
-    btnEnviar.disabled = false;
-    lista.innerHTML = cursosPersonalizados.map(c => `
-      <button type="button" class="curso-opcao" data-curso-opcao="${escaparHtml(c.id)}">
-        <span>${escaparHtml(c.nome)}</span>
-        ${c.instituicao ? `<span class="txt-sub"> · ${escaparHtml(c.instituicao)}</span>` : ''}
-      </button>`).join('');
+    lista.innerHTML = cursosElegiveis.map(c => {
+      const jaEnviado = meusEnviosNomes.has(c.nome.trim().toLowerCase());
+      return `
+        <button type="button" class="curso-opcao" data-curso-opcao="${escaparHtml(c.id)}" ${jaEnviado ? 'disabled' : ''}>
+          <span>${escaparHtml(c.nome)}</span>
+          ${c.instituicao ? `<span class="txt-sub"> · ${escaparHtml(c.instituicao)}</span>` : ''}
+          ${jaEnviado ? '<span class="txt-sub"> · Já enviado</span>' : ''}
+        </button>`;
+    }).join('');
   }
 
   abrirModal('modal-compartilhar');
@@ -285,13 +281,26 @@ async function enviarParaComunidade(event) {
   const curso = cursosPersonalizados.find(c => c.id === cursoParaEnviar);
   if (!curso) return;
 
-  const categoria = document.getElementById('comp-categoria').value || 'Técnico';
-  const materiasFormatadas = (curso.materias || []).map(m => ({
-    nome: m.nome,
-    assuntos: (m.assuntos || []).map(a => a.titulo)
-  }));
+  if (meusEnviosNomes.has(curso.nome.trim().toLowerCase())) {
+    mostrarAlerta('alerta-comp', 'Você já enviou um curso com este nome para o catálogo.');
+    return;
+  }
 
+  const materiasFormatadas = (curso.materias || [])
+    .filter(m => m && typeof m.nome === 'string' && m.nome.trim())
+    .map(m => ({
+      nome: m.nome.trim(),
+      assuntos: (m.assuntos || []).map(a => a.titulo.trim()).filter(Boolean)
+    }));
+
+  if (!materiasFormatadas.length) {
+    mostrarAlerta('alerta-comp', 'Adicione pelo menos uma matéria ao curso antes de compartilhar.');
+    return;
+  }
+
+  const categoria = document.getElementById('comp-categoria').value || 'Técnico';
   const botao = event.submitter || document.getElementById('btn-enviar-comunidade');
+
   await comCarregamento(botao, 'Enviando...', async () => {
     try {
       const { supabase, perfil } = contexto;
@@ -307,10 +316,11 @@ async function enviarParaComunidade(event) {
 
       if (error) throw error;
 
+      meusEnviosNomes.add(curso.nome.trim().toLowerCase());
       fecharModal('modal-compartilhar');
       mostrarAlerta('alerta-cat', 'Curso enviado! Aguardando aprovação do administrador.', 'sucesso');
     } catch (err) {
-      mostrarAlerta('alerta-comp', tratarErro(err, 'Erro ao enviar curso.'));
+      mostrarAlerta('alerta-comp', traduzirErroSupabase(err, 'Erro ao enviar curso.'));
     }
   });
 }
@@ -328,12 +338,12 @@ function registrarEventos() {
     if (botao) prepararAdd(botao.dataset.adicionarCatalogo);
   };
 
-  document.getElementById('grid-senai')?.addEventListener('click', lidarClickGrid);
+  document.getElementById('grid-sistema')?.addEventListener('click', lidarClickGrid);
   document.getElementById('grid-comunidade')?.addEventListener('click', lidarClickGrid);
 
   document.getElementById('lista-meus-cursos')?.addEventListener('click', event => {
     const opcao = event.target.closest('[data-curso-opcao]');
-    if (opcao) selecionarCursoParaEnviar(opcao.dataset.cursoOpcao);
+    if (opcao && !opcao.disabled) selecionarCursoParaEnviar(opcao.dataset.cursoOpcao);
   });
 }
 

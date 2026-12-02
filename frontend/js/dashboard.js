@@ -1,3 +1,5 @@
+import { obterSessaoEPerfil } from './api.js';
+import { atualizarNomeHeader, renderizarHeader } from './header.js';
 import {
   abrirModal,
   comCarregamento,
@@ -7,18 +9,20 @@ import {
   fecharModal,
   limparAlerta,
   mostrarAlerta,
-  obterSessaoEPerfil,
-  tratarErro
-} from './api.js';
-import { renderizarHeader } from './header.js';
+  renderizarEstadoErro
+} from './ui.js';
 import {
   badgeStatus,
   calcularProgresso,
+  dataLocalHojeIso,
   escaparHtml,
   formatarData,
+  traduzirErroSupabase,
   validarMetaHoras,
   validarUrlHttp
 } from './utils.js';
+
+const ORDEM_STATUS = { 'em andamento': 0, 'não iniciado': 1, 'concluído': 2 };
 
 let contexto = null;
 let cursosAluno = [];
@@ -27,49 +31,65 @@ let termoBusca = '';
 
 async function iniciarDashboard() {
   configurarModais();
+  renderizarHeader({ paginaAtiva: 'dashboard' });
 
   try {
     contexto = await obterSessaoEPerfil();
     if (!contexto) return;
 
-    renderizarHeader('dashboard', contexto.perfil.nome);
+    atualizarNomeHeader(contexto.perfil.nome);
     registrarEventos();
-    await carregarDadosDashboard();
+    await carregarDadosDashboard({ atualizarPerfil: false });
   } catch (err) {
-    mostrarAlerta('alerta-dash', tratarErro(err, 'Erro ao inicializar dashboard.'));
+    const msg = traduzirErroSupabase(err, 'Não foi possível carregar seus dados.');
+    mostrarAlerta('alerta-dash', msg);
+    renderizarEstadoErro(document.getElementById('lista-cursos'), msg, {
+      aoTentar: () => window.location.reload()
+    });
   }
 }
 
-async function carregarDadosDashboard() {
+async function carregarDadosDashboard({ atualizarPerfil = false } = {}) {
   const { supabase, perfil } = contexto;
 
   try {
-    const [{ data: perfilAtualizado, error: perfilError }, { data: cursos, error: cursosError }] =
-      await Promise.all([
-        supabase
-          .from('perfis')
-          .select('id, nome, email, role, linkedin, meta_horas_semana, bio, criado_em')
-          .eq('id', perfil.id)
-          .single(),
-        supabase
-          .from('cursos')
-          .select('id, nome, instituicao, data_inicio, previsao, status, origem, nota_final, certificado_url, criado_em, materias(id, nome, status, assuntos(id, titulo, status, prioridade, anotacao))')
-          .eq('aluno_id', perfil.id)
-          .order('criado_em', { ascending: false })
-      ]);
+    const consultaCursos = supabase
+      .from('cursos')
+      .select('id, nome, instituicao, data_inicio, previsao, status, origem, nota_final, certificado_url, criado_em, materias(id, nome, status, assuntos(id, titulo, status, prioridade, anotacao))')
+      .eq('aluno_id', perfil.id)
+      .order('criado_em', { ascending: false });
 
-    if (perfilError) throw perfilError;
-    if (cursosError) throw cursosError;
+    if (atualizarPerfil) {
+      const [{ data: perfilAtualizado, error: perfilError }, { data: cursos, error: cursosError }] =
+        await Promise.all([
+          supabase
+            .from('perfis')
+            .select('id, nome, email, role, linkedin, meta_horas_semana, bio, criado_em')
+            .eq('id', perfil.id)
+            .single(),
+          consultaCursos
+        ]);
 
-    contexto.perfil = perfilAtualizado;
-    cursosAluno = cursos || [];
+      if (perfilError) throw perfilError;
+      if (cursosError) throw cursosError;
+      contexto.perfil = perfilAtualizado;
+      cursosAluno = cursos || [];
+    } else {
+      const { data: cursos, error: cursosError } = await consultaCursos;
+      if (cursosError) throw cursosError;
+      cursosAluno = cursos || [];
+    }
 
     renderizarBoasVindas();
     renderizarEstatisticas();
     aplicarFiltroEOrdem();
     preencherFormPerfil();
   } catch (err) {
-    mostrarAlerta('alerta-dash', `Erro ao carregar dados: ${tratarErro(err)}`);
+    const msg = `Erro ao carregar dados: ${traduzirErroSupabase(err)}`;
+    mostrarAlerta('alerta-dash', msg);
+    renderizarEstadoErro(document.getElementById('lista-cursos'), msg, {
+      aoTentar: () => carregarDadosDashboard({ atualizarPerfil: true })
+    });
   }
 }
 
@@ -88,9 +108,30 @@ function renderizarBoasVindas() {
   }
 
   document.getElementById('subtitulo-bv').textContent = subtitulo;
+
+  const resumoEl = document.getElementById('perfil-resumo');
+  const itensResumo = [];
+  if (perfil.bio) {
+    itensResumo.push(`<span>${escaparHtml(perfil.bio)}</span>`);
+  }
+  if (perfil.linkedin && validarUrlHttp(perfil.linkedin)) {
+    itensResumo.push(
+      `<a href="${escaparHtml(perfil.linkedin)}" target="_blank" rel="noopener noreferrer">LinkedIn</a>`
+    );
+  }
+
+  resumoEl.innerHTML = itensResumo.join('');
+  resumoEl.hidden = itensResumo.length === 0;
 }
 
 function renderizarEstatisticas() {
+  const statsSection = document.getElementById('cards-stats');
+  if (!cursosAluno.length) {
+    statsSection.hidden = true;
+    return;
+  }
+
+  statsSection.hidden = false;
   let emAndamento = 0;
   let concluidosCurso = 0;
   let totalAssuntos = 0;
@@ -125,11 +166,10 @@ function aplicarFiltroEOrdem() {
     );
   }
 
-  const ordemStatus = { 'em andamento': 0, 'não iniciado': 1, 'concluído': 2 };
   if (ordenacaoAtual === 'progresso') {
     filtrados.sort((a, b) => calcularProgresso(b) - calcularProgresso(a));
   } else if (ordenacaoAtual === 'status') {
-    filtrados.sort((a, b) => (ordemStatus[a.status] ?? 9) - (ordemStatus[b.status] ?? 9));
+    filtrados.sort((a, b) => (ORDEM_STATUS[a.status] ?? 9) - (ORDEM_STATUS[b.status] ?? 9));
   } else {
     filtrados.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   }
@@ -180,7 +220,7 @@ function renderizarCursos(cursos) {
             <span>Progresso</span>
             <span>${pct}%</span>
           </div>
-          <div class="progresso__barra" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100">
+          <div class="progresso__barra" role="progressbar" aria-label="Progresso de ${escaparHtml(curso.nome)}" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100">
             <div class="progresso__fill" style="width:${pct}%"></div>
           </div>
         </div>
@@ -199,6 +239,12 @@ function preencherFormPerfil() {
   document.getElementById('perf-linkedin').value = perfil.linkedin || '';
   document.getElementById('perf-horas').value = perfil.meta_horas_semana || '';
   document.getElementById('perf-bio').value = perfil.bio || '';
+}
+
+function abrirModalNovoCurso() {
+  limparAlerta('alerta-novo-curso');
+  document.getElementById('form-novo-curso')?.reset();
+  abrirModal('modal-curso-personalizado');
 }
 
 async function salvarPerfil(event) {
@@ -237,9 +283,9 @@ async function salvarPerfil(event) {
 
       fecharModal('modal-perfil');
       mostrarAlerta('alerta-dash', 'Perfil atualizado com sucesso.', 'sucesso');
-      await carregarDadosDashboard();
+      await carregarDadosDashboard({ atualizarPerfil: true });
     } catch (err) {
-      mostrarAlerta('alerta-perfil', tratarErro(err, 'Erro ao atualizar perfil.'));
+      mostrarAlerta('alerta-perfil', traduzirErroSupabase(err, 'Erro ao atualizar perfil.'));
     }
   });
 }
@@ -271,10 +317,10 @@ async function criarCursoPersonalizado(event) {
         aluno_id: perfil.id,
         nome,
         instituicao: instituicao || null,
-        data_inicio: dataInicio || new Date().toISOString().split('T')[0],
+        data_inicio: dataInicio || dataLocalHojeIso(),
         previsao: previsao || null,
         origem: 'personalizado',
-        status: 'em andamento'
+        status: 'não iniciado'
       });
 
       if (error) throw error;
@@ -284,7 +330,7 @@ async function criarCursoPersonalizado(event) {
       mostrarAlerta('alerta-dash', 'Curso criado com sucesso.', 'sucesso');
       await carregarDadosDashboard();
     } catch (err) {
-      mostrarAlerta('alerta-novo-curso', tratarErro(err, 'Erro ao criar curso.'));
+      mostrarAlerta('alerta-novo-curso', traduzirErroSupabase(err, 'Erro ao criar curso.'));
     }
   });
 }
@@ -310,7 +356,7 @@ async function removerCurso(cursoId) {
     mostrarAlerta('alerta-dash', `Curso "${nome}" removido.`, 'sucesso');
     await carregarDadosDashboard();
   } catch (err) {
-    mostrarAlerta('alerta-dash', tratarErro(err, 'Erro ao remover curso.'));
+    mostrarAlerta('alerta-dash', traduzirErroSupabase(err, 'Erro ao remover curso.'));
   }
 }
 
@@ -321,10 +367,7 @@ function registrarEventos() {
     abrirModal('modal-perfil');
   });
 
-  document.getElementById('btn-novo-curso')?.addEventListener('click', () => {
-    limparAlerta('alerta-novo-curso');
-    abrirModal('modal-curso-personalizado');
-  });
+  document.getElementById('btn-novo-curso')?.addEventListener('click', abrirModalNovoCurso);
 
   document.getElementById('btn-exportar')?.addEventListener('click', () => {
     exportarProgresso(contexto.perfil, cursosAluno);
@@ -352,8 +395,7 @@ function registrarEventos() {
     }
 
     if (event.target.closest('[data-abrir-novo-curso]')) {
-      limparAlerta('alerta-novo-curso');
-      abrirModal('modal-curso-personalizado');
+      abrirModalNovoCurso();
     }
   });
 
