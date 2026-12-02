@@ -1,11 +1,7 @@
 require('dotenv').config();
-const mongoose = require('mongoose');
-const bcrypt = require('bcryptjs');
-const conectarBanco = require('./config/db');
-const Aluno = require('./models/Aluno');
-const Catalogo = require('./models/Catalogo');
+const { criarSupabaseAdmin } = require('./config/supabase');
 
-const cursosSENAI = [
+const CURSOS_INICIAIS = [
   {
     nome: 'Técnico em Informática',
     categoria: 'Técnico',
@@ -47,12 +43,86 @@ const cursosSENAI = [
     origem: 'sistema',
     aprovado: true,
     materias: [
-      { nome: 'Banco de Dados', assuntos: ['SQL Básico', 'MongoDB', 'Modelagem', 'Normalização'] },
+      { nome: 'Banco de Dados', assuntos: ['SQL Básico', 'PostgreSQL', 'Modelagem', 'Normalização'] },
       { nome: 'POO com Java', assuntos: ['Classes', 'Herança', 'Polimorfismo', 'Interfaces'] },
-      { nome: 'Desenvolvimento Web', assuntos: ['HTML/CSS', 'JavaScript', 'React básico'] }
+      { nome: 'Desenvolvimento Web', assuntos: ['HTML/CSS', 'JavaScript', 'APIs REST'] }
     ]
   }
 ];
+
+async function garantirAdmin(supabaseAdmin, email, senha) {
+  const emailNormalizado = email.trim().toLowerCase();
+
+  const { data: perfilExistente, error: buscaPerfilError } = await supabaseAdmin
+    .from('perfis')
+    .select('id')
+    .eq('email', emailNormalizado)
+    .maybeSingle();
+
+  if (buscaPerfilError) {
+    throw new Error(`Erro ao consultar perfil do administrador: ${buscaPerfilError.message}`);
+  }
+
+  let userId = perfilExistente?.id;
+
+  if (!userId) {
+    const { data: criado, error: criaError } = await supabaseAdmin.auth.admin.createUser({
+      email: emailNormalizado,
+      password: senha,
+      email_confirm: true,
+      user_metadata: { nome: 'Administrador' }
+    });
+
+    if (criaError) {
+      throw new Error(`Erro ao criar usuário administrador: ${criaError.message}`);
+    }
+    userId = criado.user.id;
+  } else {
+    const { error: atualizaAuthError } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+      password: senha,
+      email_confirm: true
+    });
+
+    if (atualizaAuthError) {
+      throw new Error(`Erro ao atualizar senha do administrador: ${atualizaAuthError.message}`);
+    }
+  }
+
+  const { error: perfilError } = await supabaseAdmin
+    .from('perfis')
+    .upsert(
+      {
+        id: userId,
+        nome: 'Administrador',
+        email: emailNormalizado,
+        role: 'admin'
+      },
+      { onConflict: 'id' }
+    );
+
+  if (perfilError) {
+    throw new Error(`Erro ao definir papel de administrador: ${perfilError.message}`);
+  }
+}
+
+async function popularCatalogo(supabaseAdmin) {
+  const { error: deleteError } = await supabaseAdmin
+    .from('catalogo_cursos')
+    .delete()
+    .eq('origem', 'sistema');
+
+  if (deleteError) {
+    throw new Error(`Erro ao limpar catálogo do sistema: ${deleteError.message}`);
+  }
+
+  const { error: insertError } = await supabaseAdmin
+    .from('catalogo_cursos')
+    .insert(CURSOS_INICIAIS);
+
+  if (insertError) {
+    throw new Error(`Erro ao inserir cursos iniciais no catálogo: ${insertError.message}`);
+  }
+}
 
 async function seed() {
   if (process.env.NODE_ENV === 'production' && !process.argv.includes('--force')) {
@@ -62,36 +132,27 @@ async function seed() {
 
   const adminEmail = process.env.ADMIN_SEED_EMAIL || 'admin@hubEstudos.com';
   const adminSenha = process.env.ADMIN_SEED_PASSWORD;
-  if (!adminSenha) {
-    console.error('Defina ADMIN_SEED_PASSWORD no .env antes de executar o seed.');
+  if (!adminSenha || adminSenha.length < 6) {
+    console.error('Defina ADMIN_SEED_PASSWORD (mínimo 6 caracteres) no .env antes de executar o seed.');
     process.exit(1);
   }
 
   try {
-    await conectarBanco();
+    const supabaseAdmin = criarSupabaseAdmin();
+    await garantirAdmin(supabaseAdmin, adminEmail, adminSenha);
+    await popularCatalogo(supabaseAdmin);
 
-    await Catalogo.deleteMany({ origem: 'sistema' });
-    await Aluno.deleteMany({ role: 'admin' });
-    console.log('Dados anteriores de sistema e admin removidos.');
-
-    await Catalogo.insertMany(cursosSENAI);
-    console.log('4 cursos SENAI inseridos no catálogo.');
-
-    const senhaHash = await bcrypt.hash(adminSenha, 10);
-    await Aluno.create({
-      nome: 'Administrador',
-      email: adminEmail,
-      senha: senhaHash,
-      role: 'admin'
-    });
-    console.log(`Admin criado para o e-mail: ${adminEmail}`);
+    console.log(`Administrador configurado: ${adminEmail.trim().toLowerCase()}`);
+    console.log(`${CURSOS_INICIAIS.length} cursos iniciais configurados no catálogo.`);
     console.log('Seed concluído com sucesso.');
   } catch (err) {
     console.error('Erro ao executar seed:', err.message);
     process.exitCode = 1;
-  } finally {
-    await mongoose.disconnect();
   }
 }
 
-seed();
+if (require.main === module) {
+  seed();
+}
+
+module.exports = { CURSOS_INICIAIS, seed };

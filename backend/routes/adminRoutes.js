@@ -1,21 +1,13 @@
 const express = require('express');
-const router = express.Router();
-const {
-  listarAlunos,
-  verAluno,
-  deletarAluno,
-  dashboard,
-  listarPendentes,
-  listarTodosCursos,
-  listarAssuntosConcluidos
-} = require('../controllers/adminController');
+const { criarAdminController } = require('../controllers/adminController');
 
-router.get('/dashboard', dashboard);
-router.get('/alunos', listarAlunos);
-router.get('/alunos/:id', verAluno);
-router.delete('/alunos/:id', deletarAluno);
-router.get('/pendentes', listarPendentes);
-router.get('/cursos', listarTodosCursos);
-router.get('/assuntos-concluidos', listarAssuntosConcluidos);
+function criarAdminRoutes(supabaseAdmin) {
+  const router = express.Router();
+  const { deletarAluno } = criarAdminController(supabaseAdmin);
 
-module.exports = router;
+  router.delete('/alunos/:id', deletarAluno);
+
+  return router;
+}
+
+module.exports = criarAdminRoutes;
