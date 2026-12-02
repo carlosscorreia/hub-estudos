@@ -4,88 +4,67 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Entrar</title>
-  <link rel="icon" type="image/png" href="https://i.postimg.cc/YS2RcF96/6cfe78ff-8a46-4608-90fd-e8d59da454e3.png">
+  <title>Entrar — Hub de Estudos</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/auth.css" />
 </head>
 
 <body class="auth-pagina">
+  <main class="auth-card">
+    <header class="auth-header">
+      <div class="auth-logo">Hub<span> de Estudos</span></div>
+      <h1 class="auth-titulo">Organize seus cursos, matérias e assuntos</h1>
+    </header>
 
-  <div class="container" id="container">
-
-    <!-- ─── Formulário: Cadastro ──────────────────────── -->
-    <div class="form-container sign-up">
-      <form onsubmit="return false">
-        <p class="form-titulo">Criar conta</p>
-        <p class="form-subtitulo">Organize seus estudos</p>
-
-        <div id="alerta-cadastro" class="form-alerta form-alerta--erro"></div>
-
-        <input type="text" id="cad-nome" placeholder="Nome completo" autocomplete="name" />
-        <input type="email" id="cad-email" placeholder="E-mail" autocomplete="email" />
-        <input type="password" id="cad-senha" placeholder="Senha (mínimo 6 caracteres)" autocomplete="new-password" />
-
-        <button type="button" class="btn-form" onclick="fazerCadastro()">Cadastrar</button>
-
-        <p class="troca-mobile">
-          Já tem conta?
-          <button type="button" onclick="document.getElementById('container').classList.remove('active')">
-            Entrar
-          </button>
-        </p>
-      </form>
+    <div class="auth-tabs" role="tablist" aria-label="Acesso à conta">
+      <button type="button" id="tab-login" class="auth-tab ativo" role="tab" aria-selected="true" aria-controls="form-login">
+        Entrar
+      </button>
+      <button type="button" id="tab-cadastro" class="auth-tab" role="tab" aria-selected="false" aria-controls="form-cadastro">
+        Criar conta
+      </button>
     </div>
 
-    <!-- ─── Formulário: Login ─────────────────────────── -->
-    <div class="form-container sign-in">
-      <form onsubmit="return false">
-        <p class="form-titulo">Bem-vindo de volta</p>
-        <p class="form-subtitulo">Acesse sua conta para continuar</p>
+    <form id="form-login" class="auth-form" novalidate>
+      <div id="alerta-login" class="alerta"></div>
 
-        <div id="alerta-login" class="form-alerta form-alerta--erro"></div>
-
-        <input type="email" id="login-email" placeholder="E-mail" autocomplete="email" />
-        <input type="password" id="login-senha" placeholder="Senha" autocomplete="current-password" />
-
-        <button type="button" class="btn-form" onclick="fazerLogin()">Entrar</button>
-
-        <p class="troca-mobile" style="margin-top:14px">
-          Não tem conta?
-          <button type="button" onclick="document.getElementById('container').classList.add('active')">
-            Cadastrar
-          </button>
-        </p>
-      </form>
-    </div>
-
-    <!-- ─── Painel deslizante ─────────────────────────── -->
-    <div class="toggle-container">
-      <div class="toggle">
-
-        <!-- Painel esquerdo: aparece quando cadastro está ativo -->
-        <div class="toggle-panel toggle-left">
-          <div class="toggle-logo">Hub<span> de Estudos</span></div>
-          <h2>Já tem uma conta?</h2>
-          <p>Entre com seus dados e continue organizando seus estudos.</p>
-          <button type="button" class="btn-toggle" id="btn-login">Entrar</button>
-        </div>
-
-        <!-- Painel direito: aparece na tela de login -->
-        <div class="toggle-panel toggle-right">
-          <div class="toggle-logo">Hub<span> de Estudos</span></div>
-          <h2>Ainda não tem conta?</h2>
-          <p>Cadastre-se e comece a organizar seus cursos, matérias e assuntos.</p>
-          <button type="button" class="btn-toggle" id="btn-register">Cadastrar</button>
-        </div>
-
+      <div class="campo">
+        <label for="login-email">E-mail</label>
+        <input type="email" id="login-email" placeholder="voce@exemplo.com" autocomplete="email" required />
       </div>
-    </div>
 
-  </div>
+      <div class="campo">
+        <label for="login-senha">Senha</label>
+        <input type="password" id="login-senha" placeholder="Sua senha" autocomplete="current-password" required />
+      </div>
 
-  <script src="js/api.js"></script>
-  <script src="js/auth.js"></script>
+      <button type="submit" id="btn-entrar" class="btn btn-primario btn-bloco">Entrar</button>
+    </form>
+
+    <form id="form-cadastro" class="auth-form" hidden novalidate>
+      <div id="alerta-cadastro" class="alerta"></div>
+
+      <div class="campo">
+        <label for="cad-nome">Nome completo</label>
+        <input type="text" id="cad-nome" placeholder="Seu nome" autocomplete="name" required />
+      </div>
+
+      <div class="campo">
+        <label for="cad-email">E-mail</label>
+        <input type="email" id="cad-email" placeholder="voce@exemplo.com" autocomplete="email" required />
+      </div>
+
+      <div class="campo">
+        <label for="cad-senha">Senha (mínimo 6 caracteres)</label>
+        <input type="password" id="cad-senha" placeholder="Crie uma senha" autocomplete="new-password" minlength="6" required />
+      </div>
+
+      <button type="submit" id="btn-cadastrar" class="btn btn-primario btn-bloco">Cadastrar</button>
+    </form>
+  </main>
+
+  <script type="module" src="js/auth.js"></script>
 </body>
 
 </html>

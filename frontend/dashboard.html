@@ -2,150 +2,151 @@
 <html lang="pt-BR">
 
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Dashboard</title>
-    <link rel="icon" type="image/png" href="https://i.postimg.cc/YS2RcF96/6cfe78ff-8a46-4608-90fd-e8d59da454e3.png">
-    <link rel="stylesheet" href="css/style.css" />
-    <link rel="stylesheet" href="css/dashboard.css" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — Hub de Estudos</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/dashboard.css" />
 </head>
 
 <body>
-
-    <div class="pagina">
-        <div class="container">
-
-            <!-- Boas-vindas -->
-            <div class="boas-vindas">
-                <div class="boas-vindas__texto">
-                    <h2 id="nome-aluno">Olá! 👋</h2>
-                    <p id="subtitulo-bv">Carregando seus dados...</p>
-                </div>
-                <button class="btn btn-secundario" onclick="abrirModal('modal-perfil')">
-                    Editar perfil
-                </button>
-            </div>
-
-            <!-- Cards de estatísticas -->
-            <div id="cards-stats" class="cards-stats">
-                <div class="stat-card">
-                    <span class="stat-card__numero" id="stat-em-andamento">—</span>
-                    <span class="stat-card__label">Cursos em andamento</span>
-                </div>
-                <div class="stat-card">
-                    <span class="stat-card__numero" id="stat-concluidos-curso">—</span>
-                    <span class="stat-card__label">Cursos concluídos</span>
-                </div>
-                <div class="stat-card">
-                    <span class="stat-card__numero" id="stat-ass-concluidos">—</span>
-                    <span class="stat-card__label">Assuntos concluídos</span>
-                </div>
-                <div class="stat-card">
-                    <span class="stat-card__numero" id="stat-progresso-geral">—</span>
-                    <span class="stat-card__label">Progresso geral</span>
-                </div>
-            </div>
-
-            <!-- Cursos -->
-            <div class="secao-header">
-                <h3>Meus Cursos</h3>
-                <div class="controles-cursos">
-                    <!-- Busca rápida -->
-                    <input class="busca-input" type="text" placeholder="Buscar curso..."
-                        oninput="onBusca(this.value)" />
-
-                    <!-- Ordenação -->
-                    <button class="btn-ordem ativo" data-ordem="nome" onclick="onOrdenacao('nome')">A-Z</button>
-                    <button class="btn-ordem" data-ordem="progresso"
-                        onclick="onOrdenacao('progresso')">Progresso</button>
-                    <button class="btn-ordem" data-ordem="status" onclick="onOrdenacao('status')">Status</button>
-
-                    <!-- Ações -->
-                    <button class="btn btn-ghost btn-sm" onclick="exportar()" title="Exportar progresso">
-                        Exportar
-                    </button>
-                    <a href="catalogo.html" class="btn btn-secundario btn-sm">Do catálogo</a>
-                    <button class="btn btn-primario btn-sm" onclick="abrirModal('modal-curso-personalizado')">+
-                        Personalizado</button>
-                </div>
-            </div>
-
-            <div id="alerta-dash" class="alerta"></div>
-            <div id="lista-cursos" class="cursos-grid">
-                <div class="carregando">
-                    <div class="spinner"></div> Carregando cursos...
-                </div>
-            </div>
-
+  <main class="pagina">
+    <div class="container">
+      <section class="boas-vindas" aria-labelledby="nome-aluno">
+        <div class="boas-vindas__texto">
+          <h1 id="nome-aluno">Olá!</h1>
+          <p id="subtitulo-bv">Carregando seus dados...</p>
         </div>
-    </div>
+        <button type="button" id="btn-editar-perfil" class="btn btn-secundario">
+          Editar perfil
+        </button>
+      </section>
 
-    <!-- ─── Modal: Editar Perfil ──────────────────────────── -->
-    <div id="modal-perfil" class="modal-overlay">
-        <div class="modal">
-            <div class="modal__header">
-                <h3 class="modal__titulo">Editar Perfil</h3>
-                <button class="modal__fechar" onclick="fecharModal('modal-perfil')">✕</button>
-            </div>
-            <div id="alerta-perfil" class="alerta"></div>
-            <div class="campo">
-                <label>LinkedIn (opcional)</label>
-                <input type="text" id="perf-linkedin" placeholder="https://linkedin.com/in/seu-perfil" />
-            </div>
-            <div class="campo">
-                <label>Meta de horas por semana</label>
-                <input type="number" id="perf-horas" placeholder="Ex: 10" min="1" max="168" />
-            </div>
-            <div class="campo">
-                <label>Bio</label>
-                <textarea id="perf-bio" rows="3" placeholder="Fale um pouco sobre você..."></textarea>
-            </div>
-            <div class="modal__acoes">
-                <button class="btn btn-ghost" onclick="fecharModal('modal-perfil')">Cancelar</button>
-                <button class="btn btn-primario" onclick="salvarPerfil()">Salvar</button>
-            </div>
+      <section id="cards-stats" class="cards-stats" aria-label="Resumo do progresso">
+        <div class="stat-card">
+          <span class="stat-card__numero" id="stat-em-andamento">—</span>
+          <span class="stat-card__label">Cursos em andamento</span>
         </div>
-    </div>
-
-    <!-- ─── Modal: Curso Personalizado ───────────────────── -->
-    <div id="modal-curso-personalizado" class="modal-overlay">
-        <div class="modal">
-            <div class="modal__header">
-                <h3 class="modal__titulo">Novo Curso Personalizado</h3>
-                <button class="modal__fechar" onclick="fecharModal('modal-curso-personalizado')">✕</button>
-            </div>
-            <div id="alerta-novo-curso" class="alerta"></div>
-            <div class="campo">
-                <label>Nome do curso *</label>
-                <input type="text" id="nc-nome" placeholder="Ex: Inglês Técnico" />
-            </div>
-            <div class="campo">
-                <label>Data de início</label>
-                <input type="date" id="nc-inicio" />
-            </div>
-            <div class="campo">
-                <label>Instituição (opcional)</label>
-                <input type="text" id="nc-inst" placeholder="Ex: Udemy, SENAI..." />
-            </div>
-            <div class="campo">
-                <label>Previsão de conclusão</label>
-                <input type="date" id="nc-prev" />
-            </div>
-            <div class="modal__acoes">
-                <button class="btn btn-ghost" onclick="fecharModal('modal-curso-personalizado')">Cancelar</button>
-                <button class="btn btn-primario" onclick="criarCursoPersonalizado()">Criar</button>
-            </div>
+        <div class="stat-card">
+          <span class="stat-card__numero" id="stat-concluidos-curso">—</span>
+          <span class="stat-card__label">Cursos concluídos</span>
         </div>
-    </div>
+        <div class="stat-card">
+          <span class="stat-card__numero" id="stat-ass-concluidos">—</span>
+          <span class="stat-card__label">Assuntos concluídos</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-card__numero" id="stat-progresso-geral">—</span>
+          <span class="stat-card__label">Progresso geral</span>
+        </div>
+      </section>
 
-    <script src="js/api.js"></script>
-    <script src="js/header.js"></script>
-    <script src="js/dashboard.js"></script>
-    <script>
-        if (!protegerRota()) throw new Error('sem token');
-        renderizarHeader('dashboard');
-        carregarDashboard();
-    </script>
+      <section aria-labelledby="titulo-meus-cursos">
+        <div class="secao-header">
+          <h2 id="titulo-meus-cursos">Meus Cursos</h2>
+          <div class="controles-cursos">
+            <label for="input-busca-cursos" class="sr-only">Buscar curso</label>
+            <input id="input-busca-cursos" class="busca-input" type="search" placeholder="Buscar curso..." />
+
+            <button type="button" class="btn-ordem ativo" data-ordem="nome">A-Z</button>
+            <button type="button" class="btn-ordem" data-ordem="progresso">Progresso</button>
+            <button type="button" class="btn-ordem" data-ordem="status">Status</button>
+
+            <button type="button" id="btn-exportar" class="btn btn-ghost btn-sm" title="Exportar relatório em texto">
+              Exportar
+            </button>
+            <a href="catalogo.html" class="btn btn-secundario btn-sm">Do catálogo</a>
+            <button type="button" id="btn-novo-curso" class="btn btn-primario btn-sm">+ Personalizado</button>
+          </div>
+        </div>
+
+        <div id="alerta-dash" class="alerta"></div>
+        <div id="lista-cursos" class="cursos-grid">
+          <div class="carregando">
+            <div class="spinner" aria-hidden="true"></div> Carregando cursos...
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <div id="modal-perfil" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-perfil" aria-hidden="true">
+    <div class="modal">
+      <div class="modal__header">
+        <h3 id="titulo-modal-perfil" class="modal__titulo">Editar Perfil</h3>
+        <button type="button" class="modal__fechar" data-fechar-modal="modal-perfil" aria-label="Fechar">×</button>
+      </div>
+      <form id="form-perfil" novalidate>
+        <div id="alerta-perfil" class="alerta"></div>
+        <div class="campo">
+          <label for="perf-linkedin">LinkedIn (opcional)</label>
+          <input type="url" id="perf-linkedin" placeholder="https://linkedin.com/in/seu-perfil" maxlength="200" />
+        </div>
+        <div class="campo">
+          <label for="perf-horas">Meta de horas por semana</label>
+          <input type="number" id="perf-horas" placeholder="Ex: 10" min="1" max="168" />
+        </div>
+        <div class="campo">
+          <label for="perf-bio">Bio</label>
+          <textarea id="perf-bio" rows="3" maxlength="500" placeholder="Fale um pouco sobre seus objetivos..."></textarea>
+        </div>
+        <div class="modal__acoes">
+          <button type="button" class="btn btn-ghost" data-fechar-modal="modal-perfil">Cancelar</button>
+          <button type="submit" id="btn-salvar-perfil" class="btn btn-primario">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="modal-curso-personalizado" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-curso" aria-hidden="true">
+    <div class="modal">
+      <div class="modal__header">
+        <h3 id="titulo-modal-curso" class="modal__titulo">Novo Curso Personalizado</h3>
+        <button type="button" class="modal__fechar" data-fechar-modal="modal-curso-personalizado" aria-label="Fechar">×</button>
+      </div>
+      <form id="form-novo-curso" novalidate>
+        <div id="alerta-novo-curso" class="alerta"></div>
+        <div class="campo">
+          <label for="nc-nome">Nome do curso *</label>
+          <input type="text" id="nc-nome" placeholder="Ex: Inglês Técnico" maxlength="200" required />
+        </div>
+        <div class="campo">
+          <label for="nc-inst">Instituição (opcional)</label>
+          <input type="text" id="nc-inst" placeholder="Ex: SENAI, Alura..." maxlength="200" />
+        </div>
+        <div class="campo">
+          <label for="nc-inicio">Data de início</label>
+          <input type="date" id="nc-inicio" />
+        </div>
+        <div class="campo">
+          <label for="nc-prev">Previsão de conclusão</label>
+          <input type="date" id="nc-prev" />
+        </div>
+        <div class="modal__acoes">
+          <button type="button" class="btn btn-ghost" data-fechar-modal="modal-curso-personalizado">Cancelar</button>
+          <button type="submit" id="btn-criar-curso" class="btn btn-primario">Criar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="modal-confirmacao" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="confirmacao-titulo" aria-hidden="true">
+    <div class="modal">
+      <div class="modal__header">
+        <h3 id="confirmacao-titulo" class="modal__titulo">Confirmar ação</h3>
+        <button type="button" class="modal__fechar" data-fechar-modal="modal-confirmacao" aria-label="Fechar">×</button>
+      </div>
+      <p id="confirmacao-mensagem" class="modal__mensagem"></p>
+      <p id="confirmacao-descricao" class="txt-sub"></p>
+      <div class="modal__acoes">
+        <button type="button" id="confirmacao-cancelar" class="btn btn-ghost">Cancelar</button>
+        <button type="button" id="confirmacao-ok" class="btn btn-perigo">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/dashboard.js"></script>
 </body>
 
 </html>

@@ -2,126 +2,122 @@
 <html lang="pt-BR">
 
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Catálogo</title>
-    <link rel="icon" type="image/png" href="https://i.postimg.cc/YS2RcF96/6cfe78ff-8a46-4608-90fd-e8d59da454e3.png">
-    <link rel="stylesheet" href="css/style.css" />
-    <link rel="stylesheet" href="css/catalogo.css" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Catálogo — Hub de Estudos</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/catalogo.css" />
 </head>
 
 <body>
-
-    <div class="pagina">
-        <div class="container">
-
-            <!-- Cursos SENAI -->
-            <div class="secao-titulo">
-                <div>
-                    <h2>Cursos</h2>
-                    <p class="txt-sub" style="font-size:0.8rem;margin-top:2px">
-                        Cursos pré-definidos: Já vêm com matérias e assuntos preenchidos
-                    </p>
-                </div>
-                <a href="dashboard.html" class="btn btn-ghost btn-sm">← Voltar</a>
-            </div>
-
-            <!-- Barra de busca e filtro -->
-            <div class="catalogo-busca">
-                <input type="text" id="input-busca" class="catalogo-busca__input" placeholder="Buscar curso por nome..."
-                    oninput="filtrarCatalogo()" />
-                <select id="select-categoria" class="catalogo-busca__select" onchange="filtrarCatalogo()">
-                    <option value="Todos">Todas as categorias</option>
-                    <option value="Técnico">Técnico</option>
-                    <option value="Livre">Livre</option>
-                </select>
-                <button class="btn btn-ghost btn-sm" onclick="limparFiltros()">
-                    Limpar
-                </button>
-            </div>
-
-            <div id="resultado-busca" class="catalogo-resultado"></div>
-
-            <div id="alerta-cat" class="alerta"></div>
-
-            <div id="grid-senai" class="catalogo-grid">
-                <div class="carregando">
-                    <div class="spinner"></div> Carregando catálogo...
-                </div>
-            </div>
-
-            <!-- Cursos da Comunidade -->
-            <div class="secao-titulo">
-                <div>
-                    <h2>Cursos da Comunidade</h2>
-                    <p class="txt-sub" style="font-size:0.8rem;margin-top:2px">
-                        Enviados por outros alunos e aprovados pelo administrador
-                    </p>
-                </div>
-                <button class="btn btn-secundario btn-sm" onclick="abrirCompartilhar()">
-                    + Compartilhar meu curso
-                </button>
-            </div>
-
-            <div id="grid-comunidade" class="catalogo-grid">
-                <div class="carregando">
-                    <div class="spinner"></div>
-                </div>
-            </div>
-
+  <main class="pagina">
+    <div class="container">
+      <div class="secao-titulo">
+        <div>
+          <h1>Catálogo de Cursos</h1>
+          <p class="txt-sub secao-titulo__desc">
+            Cursos pré-definidos já vêm com matérias e assuntos preenchidos
+          </p>
         </div>
-    </div>
+        <a href="dashboard.html" class="btn btn-ghost btn-sm">&larr; Voltar</a>
+      </div>
 
-    <!-- ════════════ MODAIS ════════════ -->
+      <div class="catalogo-busca">
+        <label for="input-busca" class="sr-only">Buscar curso por nome</label>
+        <input type="search" id="input-busca" class="catalogo-busca__input" placeholder="Buscar curso por nome..." />
 
-    <!-- Modal: confirmar adição de curso do catálogo -->
-    <div id="modal-confirmar-add" class="modal-overlay">
-        <div class="modal">
-            <div class="modal__header">
-                <h3 class="modal__titulo">Adicionar curso</h3>
-                <button class="modal__fechar" onclick="fecharModal('modal-confirmar-add')">✕</button>
-            </div>
-            <div id="alerta-confirm-add" class="alerta"></div>
-            <p id="confirm-add-desc" style="margin-bottom:16px;font-size:0.9rem"></p>
-            <p class="txt-sub" style="font-size:0.8rem">
-                O curso será adicionado ao seu dashboard com todas as matérias e assuntos incluídos.
-                Você poderá editá-lo depois.
+        <label for="select-categoria" class="sr-only">Filtrar por categoria</label>
+        <select id="select-categoria" class="catalogo-busca__select">
+          <option value="Todos">Todas as categorias</option>
+          <option value="Técnico">Técnico</option>
+          <option value="Livre">Livre</option>
+        </select>
+
+        <button type="button" id="btn-limpar-filtros" class="btn btn-ghost btn-sm">Limpar</button>
+      </div>
+
+      <div id="resultado-busca" class="catalogo-resultado" hidden></div>
+      <div id="alerta-cat" class="alerta"></div>
+
+      <section aria-label="Cursos pré-definidos">
+        <div id="grid-senai" class="catalogo-grid">
+          <div class="carregando">
+            <div class="spinner" aria-hidden="true"></div> Carregando catálogo...
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="titulo-comunidade">
+        <div class="secao-titulo">
+          <div>
+            <h2 id="titulo-comunidade">Cursos da Comunidade</h2>
+            <p class="txt-sub secao-titulo__desc">
+              Enviados por outros alunos e aprovados pelo administrador
             </p>
-            <div class="modal__acoes">
-                <button class="btn btn-ghost" onclick="fecharModal('modal-confirmar-add')">Cancelar</button>
-                <button class="btn btn-primario" onclick="confirmarAddCurso()">Adicionar ao meu perfil</button>
-            </div>
+          </div>
+          <button type="button" id="btn-compartilhar-curso" class="btn btn-secundario btn-sm">
+            + Compartilhar meu curso
+          </button>
         </div>
-    </div>
 
-    <!-- Modal: compartilhar curso -->
-    <div id="modal-compartilhar" class="modal-overlay">
-        <div class="modal">
-            <div class="modal__header">
-                <h3 class="modal__titulo">Compartilhar curso</h3>
-                <button class="modal__fechar" onclick="fecharModal('modal-compartilhar')">✕</button>
-            </div>
-            <div id="alerta-comp" class="alerta"></div>
-            <p class="txt-sub" style="font-size:0.82rem;margin-bottom:14px">
-                Selecione um dos seus cursos personalizados para enviar ao catálogo da comunidade.
-                Um administrador precisará aprovar antes de aparecer para outros alunos.
-            </p>
-            <div id="lista-meus-cursos"></div>
-            <div class="modal__acoes">
-                <button class="btn btn-ghost" onclick="fecharModal('modal-compartilhar')">Cancelar</button>
-                <button class="btn btn-primario" onclick="enviarParaComunidade()">Enviar</button>
-            </div>
+        <div id="grid-comunidade" class="catalogo-grid">
+          <div class="carregando">
+            <div class="spinner" aria-hidden="true"></div>
+          </div>
         </div>
+      </section>
     </div>
+  </main>
 
-    <script src="js/api.js"></script>
-    <script src="js/header.js"></script>
-    <script src="js/catalogo.js"></script>
-    <script>
-        if (!protegerRota()) throw new Error('sem token');
-        renderizarHeader('catalogo');
-        carregarCatalogo();
-    </script>
+  <div id="modal-confirmar-add" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-add" aria-hidden="true">
+    <div class="modal">
+      <div class="modal__header">
+        <h3 id="titulo-modal-add" class="modal__titulo">Adicionar curso</h3>
+        <button type="button" class="modal__fechar" data-fechar-modal="modal-confirmar-add" aria-label="Fechar">×</button>
+      </div>
+      <div id="alerta-confirm-add" class="alerta"></div>
+      <p id="confirm-add-desc" class="modal__mensagem"></p>
+      <p class="txt-sub">
+        O curso será adicionado ao seu dashboard com todas as matérias e assuntos incluídos.
+        Você poderá editá-lo depois.
+      </p>
+      <div class="modal__acoes">
+        <button type="button" class="btn btn-ghost" data-fechar-modal="modal-confirmar-add">Cancelar</button>
+        <button type="button" id="btn-confirmar-add" class="btn btn-primario">Adicionar ao meu perfil</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-compartilhar" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-compartilhar" aria-hidden="true">
+    <div class="modal">
+      <div class="modal__header">
+        <h3 id="titulo-modal-compartilhar" class="modal__titulo">Compartilhar curso</h3>
+        <button type="button" class="modal__fechar" data-fechar-modal="modal-compartilhar" aria-label="Fechar">×</button>
+      </div>
+      <form id="form-compartilhar" novalidate>
+        <div id="alerta-comp" class="alerta"></div>
+        <p class="txt-sub modal__descricao">
+          Selecione um dos seus cursos personalizados para enviar ao catálogo da comunidade.
+          Um administrador precisará aprovar antes de aparecer para outros alunos.
+        </p>
+        <div id="lista-meus-cursos" class="lista-cursos-compartilhar"></div>
+        <div class="campo mt-16">
+          <label for="comp-categoria">Categoria</label>
+          <select id="comp-categoria">
+            <option value="Técnico">Técnico</option>
+            <option value="Livre">Livre</option>
+          </select>
+        </div>
+        <div class="modal__acoes">
+          <button type="button" class="btn btn-ghost" data-fechar-modal="modal-compartilhar">Cancelar</button>
+          <button type="submit" id="btn-enviar-comunidade" class="btn btn-primario">Enviar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="js/catalogo.js"></script>
 </body>
 
 </html>

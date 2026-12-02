@@ -1,9 +1,20 @@
 /* ─── Layout admin ────────────────────────────────────── */
+.visao-geral {
+  margin-bottom: 28px;
+}
+
+.titulo-secao-admin {
+  margin-bottom: 16px;
+}
+
+.secao-admin {
+  margin-bottom: 32px;
+}
+
 .admin-grid-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 16px;
-  margin-bottom: 32px;
 }
 
 .admin-stat {
@@ -13,38 +24,18 @@
   padding: 20px;
   text-align: center;
   cursor: pointer;
-  position: relative;
-  overflow: hidden;
+  transition: border-color var(--trans);
+  font-family: inherit;
 }
 
-.admin-stat::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: var(--radius-lg);
-  border: 2px solid transparent;
-  transition: var(--trans);
-}
-
-.admin-stat:hover::after,
-.admin-stat.ativo::after {
+.admin-stat:hover,
+.admin-stat.ativo {
   border-color: var(--cor-primaria);
-}
-
-.admin-stat.ativo .admin-stat__numero {
-  color: var(--cor-primaria);
-}
-
-.admin-stat__hint {
-  font-size: 0.7rem;
-  color: var(--cor-texto-sub);
-  margin-top: 6px;
-  opacity: 0.7;
 }
 
 .admin-stat__numero {
   font-family: var(--fonte-display);
-  font-size: 2rem;
+  font-size: 1.95rem;
   color: var(--cor-primaria);
   display: block;
   line-height: 1.1;
@@ -57,6 +48,14 @@
   letter-spacing: 0.05em;
   margin-top: 6px;
   display: block;
+}
+
+.admin-stat__hint {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--cor-texto-sub);
+  margin-top: 6px;
+  opacity: 0.75;
 }
 
 /* ─── Tabela ──────────────────────────────────────────── */
@@ -100,6 +99,31 @@
   background: rgba(0, 237, 100, 0.03);
 }
 
+.tabela-vazia {
+  text-align: center;
+  padding: 32px 16px;
+  color: var(--cor-texto-sub);
+}
+
+.celula-destaque {
+  font-weight: 500;
+}
+
+.celula-secundaria {
+  color: var(--cor-texto-sub);
+}
+
+.celula-sub {
+  font-size: 0.78rem;
+  color: var(--cor-texto-sub);
+}
+
+.acoes-linha {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
 /* ─── Paginação ───────────────────────────────────────── */
 .paginacao {
   display: flex;
@@ -111,7 +135,7 @@
   color: var(--cor-texto-sub);
 }
 
-/* ─── Painel lateral do aluno ─────────────────────────── */
+/* ─── Detalhe do aluno ────────────────────────────────── */
 .aluno-detalhe {
   background: var(--cor-fundo-card);
   border: 1px solid var(--cor-borda);
@@ -132,6 +156,10 @@
   margin-bottom: 16px;
   gap: 12px;
   flex-wrap: wrap;
+}
+
+.aluno-detalhe__titulo {
+  margin-bottom: 6px;
 }
 
 .aluno-detalhe__campo {
@@ -159,6 +187,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .arvore-materia {
@@ -176,15 +205,12 @@
 .arvore-assuntos {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
   padding-left: 12px;
 }
 
 .arvore-assunto {
-  font-size: 0.75rem;
-  display: flex;
-  align-items: center;
-  gap: 4px;
+  font-size: 0.76rem;
   color: var(--cor-texto-sub);
 }
 
@@ -205,12 +231,24 @@
 
 .pendente-card__info {
   flex: 1;
+  min-width: 220px;
 }
 
 .pendente-card__nome {
   font-family: var(--fonte-display);
-  font-size: 0.9rem;
+  font-size: 0.92rem;
   margin-bottom: 4px;
+}
+
+.pendente-card__meta {
+  font-size: 0.76rem;
+  color: var(--cor-texto-sub);
+}
+
+.pendente-card__materias {
+  font-size: 0.8rem;
+  color: var(--cor-texto-sub);
+  margin-top: 6px;
 }
 
 /* ─── Progresso compacto na tabela ────────────────────── */
