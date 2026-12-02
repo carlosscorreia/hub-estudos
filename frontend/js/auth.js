@@ -1,108 +1,170 @@
-const container   = document.getElementById('container');
-const btnRegister = document.getElementById('btn-register');
-const btnLogin    = document.getElementById('btn-login');
+import {
+  comCarregamento,
+  limparAlerta,
+  mostrarAlerta,
+  obterSupabase,
+  tratarErro
+} from './api.js';
+import { supabaseConfigurado } from './config.js';
+import { validarEmail } from './utils.js';
 
-// Redireciona se já estiver logado
-(function () {
-  const token = localStorage.getItem('hubToken');
-  const role  = localStorage.getItem('hubRole');
-  if (token) {
-    window.location.href = role === 'admin' ? 'admin/index.html' : 'dashboard.html';
-  }
-})();
+const formLogin = document.getElementById('form-login');
+const formCadastro = document.getElementById('form-cadastro');
+const tabLogin = document.getElementById('tab-login');
+const tabCadastro = document.getElementById('tab-cadastro');
 
-// Alternância de painel
-btnRegister.onclick = () => container.classList.add('active');
-btnLogin.onclick    = () => container.classList.remove('active');
+function alternarAba(aba) {
+  const ehCadastro = aba === 'cadastro';
+  formLogin.hidden = ehCadastro;
+  formCadastro.hidden = !ehCadastro;
 
-// Enter dentro de um formulário dispara apenas a ação daquele formulário
-document.addEventListener('keydown', e => {
-  if (e.key !== 'Enter') return;
-  if (e.target.closest('.sign-up')) fazerCadastro();
-  else if (e.target.closest('.sign-in')) fazerLogin();
-});
+  tabLogin.classList.toggle('ativo', !ehCadastro);
+  tabCadastro.classList.toggle('ativo', ehCadastro);
+  tabLogin.setAttribute('aria-selected', String(!ehCadastro));
+  tabCadastro.setAttribute('aria-selected', String(ehCadastro));
 
-// ─── Alerta inline ────────────────────────────────────────
-function exibirAlerta(id, msg, tipo = 'erro') {
-  const el = document.getElementById(id);
-  el.textContent = msg;
-  el.className   = `form-alerta form-alerta--${tipo} visivel`;
-  if (tipo === 'sucesso') setTimeout(() => el.classList.remove('visivel'), 3000);
+  limparAlerta('alerta-login');
+  limparAlerta('alerta-cadastro');
 }
 
-// ─── Login ────────────────────────────────────────────────
-async function fazerLogin() {
-  const email = document.getElementById('login-email').value.trim();
+async function redirecionarSeAutenticado() {
+  if (!supabaseConfigurado()) return;
+
+  try {
+    const supabase = obterSupabase();
+    const { data } = await supabase.auth.getSession();
+    const sessao = data?.session;
+    if (!sessao) return;
+
+    const { data: perfil } = await supabase
+      .from('perfis')
+      .select('role')
+      .eq('id', sessao.user.id)
+      .maybeSingle();
+
+    if (!perfil) return;
+    window.location.href = perfil.role === 'admin' ? 'admin/index.html' : 'dashboard.html';
+  } catch {
+    // Mantém na tela de login caso a sessão ainda não esteja disponível
+  }
+}
+
+async function aoEntrar(event) {
+  event.preventDefault();
+  limparAlerta('alerta-login');
+
+  const email = document.getElementById('login-email').value.trim().toLowerCase();
   const senha = document.getElementById('login-senha').value;
-  const btn   = document.querySelector('.sign-in .btn-form');
+  const botao = document.getElementById('btn-entrar');
 
   if (!email || !senha) {
-    exibirAlerta('alerta-login', 'Preencha e-mail e senha.');
+    mostrarAlerta('alerta-login', 'Preencha e-mail e senha.');
     return;
   }
 
-  btn.disabled    = true;
-  btn.textContent = 'Entrando...';
-
-  try {
-    const dados = await apiFetch('/api/auth/login', 'POST', { email, senha });
-
-    localStorage.setItem('hubToken', dados.token);
-    localStorage.setItem('hubNome',  dados.aluno.nome);
-    localStorage.setItem('hubRole',  dados.aluno.role);
-
-    window.location.href = dados.aluno.role === 'admin'
-      ? 'admin/index.html'
-      : 'dashboard.html';
-  } catch (err) {
-    exibirAlerta('alerta-login', err.message);
-    btn.disabled    = false;
-    btn.textContent = 'Entrar';
+  if (!validarEmail(email)) {
+    mostrarAlerta('alerta-login', 'Informe um e-mail válido.');
+    return;
   }
+
+  await comCarregamento(botao, 'Entrando...', async () => {
+    try {
+      const supabase = obterSupabase();
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password: senha });
+      if (error) throw error;
+
+      const { data: perfil, error: perfilError } = await supabase
+        .from('perfis')
+        .select('role')
+        .eq('id', data.user.id)
+        .maybeSingle();
+
+      if (perfilError || !perfil) {
+        throw new Error('Perfil não encontrado para esta conta.');
+      }
+
+      window.location.href = perfil.role === 'admin' ? 'admin/index.html' : 'dashboard.html';
+    } catch (err) {
+      mostrarAlerta('alerta-login', tratarErro(err, 'Não foi possível fazer login.'));
+    }
+  });
 }
 
-// ─── Cadastro ─────────────────────────────────────────────
-async function fazerCadastro() {
-  const nome  = document.getElementById('cad-nome').value.trim();
-  const email = document.getElementById('cad-email').value.trim();
+async function aoCadastrar(event) {
+  event.preventDefault();
+  limparAlerta('alerta-cadastro');
+
+  const nome = document.getElementById('cad-nome').value.trim();
+  const email = document.getElementById('cad-email').value.trim().toLowerCase();
   const senha = document.getElementById('cad-senha').value;
-  const btn   = document.querySelector('.sign-up .btn-form');
+  const botao = document.getElementById('btn-cadastrar');
 
   if (!nome || !email || !senha) {
-    exibirAlerta('alerta-cadastro', 'Preencha todos os campos.');
+    mostrarAlerta('alerta-cadastro', 'Preencha todos os campos.');
     return;
   }
 
   if (nome.length < 2) {
-    exibirAlerta('alerta-cadastro', 'O nome deve ter pelo menos 2 caracteres.');
+    mostrarAlerta('alerta-cadastro', 'O nome deve ter pelo menos 2 caracteres.');
     return;
   }
 
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    exibirAlerta('alerta-cadastro', 'Informe um e-mail válido.');
+  if (!validarEmail(email)) {
+    mostrarAlerta('alerta-cadastro', 'Informe um e-mail válido.');
     return;
   }
 
   if (senha.length < 6) {
-    exibirAlerta('alerta-cadastro', 'A senha precisa ter pelo menos 6 caracteres.');
+    mostrarAlerta('alerta-cadastro', 'A senha precisa ter pelo menos 6 caracteres.');
     return;
   }
 
-  btn.disabled    = true;
-  btn.textContent = 'Cadastrando...';
-
-  try {
-    await apiFetch('/api/auth/register', 'POST', { nome, email, senha });
-    exibirAlerta('alerta-cadastro', 'Conta criada! Faça login.', 'sucesso');
-
-    setTimeout(() => {
-      container.classList.remove('active');
-      document.getElementById('login-email').value = email;
-    }, 1500);
-  } catch (err) {
-    exibirAlerta('alerta-cadastro', err.message);
-  } finally {
-    btn.disabled    = false;
-    btn.textContent = 'Cadastrar';
+  if (senha.length > 72) {
+    mostrarAlerta('alerta-cadastro', 'A senha deve ter no máximo 72 caracteres.');
+    return;
   }
+
+  await comCarregamento(botao, 'Cadastrando...', async () => {
+    try {
+      const supabase = obterSupabase();
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password: senha,
+        options: {
+          data: { nome }
+        }
+      });
+
+      if (error) throw error;
+
+      // Quando confirmação de e-mail está ativa e o e-mail já existe, o Supabase retorna identities vazio
+      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        mostrarAlerta('alerta-cadastro', 'Este e-mail já está cadastrado.');
+        return;
+      }
+
+      if (data.session) {
+        window.location.href = 'dashboard.html';
+        return;
+      }
+
+      formCadastro.reset();
+      alternarAba('login');
+      document.getElementById('login-email').value = email;
+      mostrarAlerta(
+        'alerta-login',
+        'Conta criada! Verifique seu e-mail para confirmar o acesso e entrar.',
+        'sucesso'
+      );
+    } catch (err) {
+      mostrarAlerta('alerta-cadastro', tratarErro(err, 'Erro ao criar conta.'));
+    }
+  });
 }
+
+tabLogin.addEventListener('click', () => alternarAba('login'));
+tabCadastro.addEventListener('click', () => alternarAba('cadastro'));
+formLogin.addEventListener('submit', aoEntrar);
+formCadastro.addEventListener('submit', aoCadastrar);
+
+redirecionarSeAutenticado();

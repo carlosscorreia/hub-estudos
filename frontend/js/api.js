@@ -1,172 +1,267 @@
-const eAmbienteLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
-const BASE_URL = eAmbienteLocal
-  ? 'http://localhost:3000'
-  : 'https://hub-estudo-api.onrender.com';
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { CONFIG, supabaseConfigurado } from './config.js';
+import { gerarTextoRelatorio, traduzirErroSupabase } from './utils.js';
 
-function getToken() {
-  return localStorage.getItem('hubToken');
+let clienteSupabase = null;
+let ultimoFocoAntesModal = null;
+let modaisConfigurados = false;
+const timersAlerta = new Map();
+
+export function obterSupabase() {
+  if (!supabaseConfigurado()) {
+    throw new Error(
+      'Configure SUPABASE_URL e SUPABASE_ANON_KEY em frontend/js/config.js para conectar ao Supabase.'
+    );
+  }
+  if (!clienteSupabase) {
+    clienteSupabase = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
+  }
+  return clienteSupabase;
 }
 
-function protegerRota() {
-  if (!getToken()) { window.location.href = 'index.html'; return false; }
-  return true;
+export async function obterSessaoEPerfil({ exigirAdmin = false, caminhoLogin = 'index.html' } = {}) {
+  const supabase = obterSupabase();
+  const { data: sessaoData, error: sessaoError } = await supabase.auth.getSession();
+  const sessao = sessaoData?.session;
+
+  if (sessaoError || !sessao) {
+    window.location.href = caminhoLogin;
+    return null;
+  }
+
+  const { data: perfil, error: perfilError } = await supabase
+    .from('perfis')
+    .select('id, nome, email, role, linkedin, meta_horas_semana, bio, criado_em')
+    .eq('id', sessao.user.id)
+    .maybeSingle();
+
+  if (perfilError || !perfil) {
+    await supabase.auth.signOut();
+    window.location.href = caminhoLogin;
+    return null;
+  }
+
+  if (exigirAdmin && perfil.role !== 'admin') {
+    window.location.href = caminhoLogin;
+    return null;
+  }
+
+  return { supabase, sessao, perfil };
 }
 
-function protegerRotaAdmin() {
-  const token = getToken();
-  const role  = localStorage.getItem('hubRole');
-  if (!token || role !== 'admin') { window.location.href = '../index.html'; return false; }
-  return true;
+export async function logout(caminhoLogin = 'index.html') {
+  try {
+    if (supabaseConfigurado()) {
+      await obterSupabase().auth.signOut();
+    }
+  } finally {
+    window.location.href = caminhoLogin;
+  }
 }
 
-async function apiFetch(rota, metodo = 'GET', body = null) {
-  const opcoes = {
-    method:  metodo,
-    headers: { 'Content-Type': 'application/json' }
-  };
+export async function chamarApiAdmin(rota, metodo = 'GET', body = null) {
+  const supabase = obterSupabase();
+  const { data: sessaoData } = await supabase.auth.getSession();
+  const token = sessaoData?.session?.access_token;
 
-  const token = getToken();
-  if (token) opcoes.headers['Authorization'] = `Bearer ${token}`;
-  if (body)  opcoes.body = JSON.stringify(body);
-
-  const resposta = await fetch(`${BASE_URL}${rota}`, opcoes);
-
-  if (resposta.status === 401) {
-    localStorage.removeItem('hubToken');
-    localStorage.removeItem('hubNome');
-    localStorage.removeItem('hubRole');
-    const eAdmin = window.location.pathname.includes('/admin/');
-    window.location.href = eAdmin ? '../index.html' : 'index.html';
+  if (!token) {
+    window.location.href = '../index.html';
     throw new Error('Sessão expirada. Faça login novamente.');
   }
 
-  const dados = await resposta.json();
-  if (!resposta.ok) throw new Error(dados.erro || 'Erro desconhecido');
+  const opcoes = {
+    method: metodo,
+    headers: {
+      Authorization: `Bearer ${token}`
+    }
+  };
+
+  if (body !== null) {
+    opcoes.headers['Content-Type'] = 'application/json';
+    opcoes.body = JSON.stringify(body);
+  }
+
+  let resposta;
+  try {
+    resposta = await fetch(`${CONFIG.ADMIN_API_URL}${rota}`, opcoes);
+  } catch {
+    throw new Error('Não foi possível conectar ao servidor administrativo.');
+  }
+
+  let dados = null;
+  try {
+    dados = await resposta.json();
+  } catch {
+    dados = null;
+  }
+
+  if (resposta.status === 401) {
+    await logout('../index.html');
+    throw new Error('Sessão expirada. Faça login novamente.');
+  }
+
+  if (!resposta.ok) {
+    throw new Error(dados?.erro || 'Erro ao processar solicitação administrativa.');
+  }
+
   return dados;
 }
 
-// ─── UI helpers ───────────────────────────────────────────
-function mostrarAlerta(elementoId, mensagem, tipo = 'erro') {
+export function mostrarAlerta(elementoId, mensagem, tipo = 'erro') {
   const el = document.getElementById(elementoId);
   if (!el) return;
+
+  if (timersAlerta.has(elementoId)) {
+    clearTimeout(timersAlerta.get(elementoId));
+  }
+
   el.textContent = mensagem;
-  el.className   = `alerta alerta-${tipo} visivel`;
-  setTimeout(() => el.classList.remove('visivel'), 4000);
+  el.className = `alerta alerta-${tipo} visivel`;
+  el.setAttribute('role', tipo === 'erro' ? 'alert' : 'status');
+
+  const timer = setTimeout(() => {
+    el.classList.remove('visivel');
+    timersAlerta.delete(elementoId);
+  }, tipo === 'erro' ? 6000 : 4000);
+
+  timersAlerta.set(elementoId, timer);
 }
 
-function abrirModal(id)  { document.getElementById(id).classList.add('ativo');    }
-function fecharModal(id) { document.getElementById(id).classList.remove('ativo'); }
-
-document.addEventListener('click', e => {
-  if (e.target.classList.contains('modal-overlay')) e.target.classList.remove('ativo');
-});
-
-// ─── Cálculos ────────────────────────────────────────────
-function calcularProgresso(curso) {
-  const assuntos = curso.materias.flatMap(m => m.assuntos);
-  if (!assuntos.length) return 0;
-  return Math.round(assuntos.filter(a => a.status === 'concluído').length / assuntos.length * 100);
+export function limparAlerta(elementoId) {
+  const el = document.getElementById(elementoId);
+  if (!el) return;
+  el.textContent = '';
+  el.classList.remove('visivel');
 }
 
-function escaparHtml(str) {
-  return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
+export function configurarModais() {
+  if (modaisConfigurados) return;
+  modaisConfigurados = true;
 
-// ─── Badges ──────────────────────────────────────────────
-function badgeStatus(status) {
-  const mapa = {
-    'concluído':    'concluido',
-    'concluída':    'concluido',
-    'em andamento': 'andamento',
-    'não iniciado': 'nao-iniciado',
-    'não iniciada': 'nao-iniciado'
-  };
-  return `<span class="badge badge-${mapa[status] || 'nao-iniciado'}">${escaparHtml(status)}</span>`;
-}
-
-function badgePrioridade(p) {
-  const mapa = {
-    'alta':  'alta',
-    'média': 'media',
-    'baixa': 'baixa'
-  };
-  return `<span class="badge badge-${mapa[p] || 'media'}">${escaparHtml(p)}</span>`;
-}
-
-function dotStatus(status) {
-  const mapa = {
-    'concluído':    'concluido',
-    'concluída':    'concluido',
-    'em andamento': 'andamento',
-    'não iniciado': 'nao-iniciado',
-    'não iniciada': 'nao-iniciado'
-  };
-  return `<span class="status-dot status-dot--${mapa[status] || 'nao-iniciado'}"></span>`;
-}
-
-function formatarData(iso) {
-  if (!iso) return '—';
-  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
-    const [ano, mes, dia] = iso.split('-');
-    return `${dia}/${mes}/${ano}`;
-  }
-  const data = new Date(iso);
-  return Number.isNaN(data.getTime()) ? String(iso) : data.toLocaleDateString('pt-BR');
-}
-
-// ─── Exportar progresso como texto ───────────────────────
-function exportarProgresso(aluno) {
-  const linhas = [];
-  const data   = new Date().toLocaleDateString('pt-BR');
-
-  linhas.push(`HUB DE ESTUDOS — Relatório de Progresso`);
-  linhas.push(`Aluno: ${aluno.nome}`);
-  linhas.push(`E-mail: ${aluno.email}`);
-  linhas.push(`Gerado em: ${data}`);
-  linhas.push('');
-
-  for (const curso of aluno.cursos) {
-    const pct = calcularProgresso(curso);
-    linhas.push(`============================================================`);
-    linhas.push(`CURSO: ${curso.nome}`);
-    linhas.push(`Instituição: ${curso.instituicao || 'não informada'}`);
-    if (curso.dataInicio) linhas.push(`Início: ${formatarData(curso.dataInicio)}`);
-    if (curso.previsao)   linhas.push(`Previsão: ${formatarData(curso.previsao)}`);
-    linhas.push(`Status: ${curso.status} | Progresso: ${pct}%`);
-    linhas.push('');
-
-    for (const mat of curso.materias) {
-      linhas.push(`  [ ${mat.status === 'concluída' ? 'X' : mat.status === 'em andamento' ? '.' : ' '} ] ${mat.nome}`);
-      for (const ass of mat.assuntos) {
-        const icone = ass.status === 'concluído' ? 'X' : ass.status === 'em andamento' ? '.' : ' ';
-        linhas.push(`      [${icone}] ${ass.titulo} (${ass.prioridade})`);
-        if (ass.anotacao) linhas.push(`          > ${ass.anotacao}`);
-      }
+  document.addEventListener('click', event => {
+    const botaoFechar = event.target.closest('[data-fechar-modal]');
+    if (botaoFechar) {
+      fecharModal(botaoFechar.dataset.fecharModal);
+      return;
     }
-    linhas.push('');
+
+    if (event.target.classList.contains('modal-overlay')) {
+      fecharModal(event.target.id);
+    }
+  });
+
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    const ativo = document.querySelector('.modal-overlay.ativo');
+    if (ativo) fecharModal(ativo.id);
+  });
+}
+
+export function abrirModal(id) {
+  configurarModais();
+  const modalOverlay = document.getElementById(id);
+  if (!modalOverlay) return;
+
+  ultimoFocoAntesModal = document.activeElement;
+  modalOverlay.classList.add('ativo');
+  modalOverlay.setAttribute('aria-hidden', 'false');
+
+  const primeiroCampo = modalOverlay.querySelector('input, select, textarea, button:not(.modal__fechar)');
+  if (primeiroCampo) primeiroCampo.focus();
+}
+
+export function fecharModal(id) {
+  const modalOverlay = document.getElementById(id);
+  if (!modalOverlay) return;
+
+  modalOverlay.classList.remove('ativo');
+  modalOverlay.setAttribute('aria-hidden', 'true');
+
+  if (ultimoFocoAntesModal && typeof ultimoFocoAntesModal.focus === 'function') {
+    ultimoFocoAntesModal.focus();
+  }
+  ultimoFocoAntesModal = null;
+}
+
+export async function comCarregamento(botao, textoCarregando, fn) {
+  if (!botao) return fn();
+  const textoOriginal = botao.textContent;
+  botao.disabled = true;
+  botao.textContent = textoCarregando;
+  try {
+    return await fn();
+  } finally {
+    botao.disabled = false;
+    botao.textContent = textoOriginal;
+  }
+}
+
+export function confirmarAcao({
+  titulo = 'Confirmar ação',
+  mensagem,
+  descricao = 'Esta ação não pode ser desfeita.',
+  textoConfirmar = 'Confirmar',
+  classeConfirmar = 'btn-perigo'
+}) {
+  const overlay = document.getElementById('modal-confirmacao');
+  if (!overlay) {
+    return Promise.resolve(window.confirm(mensagem));
   }
 
-  // Estatísticas finais
-  const totalAssuntos  = aluno.cursos.flatMap(c => c.materias.flatMap(m => m.assuntos)).length;
-  const assConc        = aluno.cursos.flatMap(c => c.materias.flatMap(m => m.assuntos)).filter(a => a.status === 'concluído').length;
-  linhas.push(`============================================================`);
-  linhas.push(`RESUMO GERAL`);
-  linhas.push(`Total de cursos: ${aluno.cursos.length}`);
-  linhas.push(`Total de assuntos: ${totalAssuntos}`);
-  linhas.push(`Assuntos concluídos: ${assConc}`);
-  linhas.push(`Progresso geral: ${totalAssuntos ? Math.round(assConc / totalAssuntos * 100) : 0}%`);
+  document.getElementById('confirmacao-titulo').textContent = titulo;
+  document.getElementById('confirmacao-mensagem').textContent = mensagem;
+  document.getElementById('confirmacao-descricao').textContent = descricao;
 
-  // Download como .txt
-  const blob = new Blob([linhas.join('\n')], { type: 'text/plain;charset=utf-8' });
-  const url  = URL.createObjectURL(blob);
-  const a    = document.createElement('a');
-  a.href     = url;
-  a.download = `hub-estudos-${aluno.nome.replace(/\s+/g, '-').toLowerCase()}-${data.replace(/\//g, '-')}.txt`;
-  a.click();
+  const btnOk = document.getElementById('confirmacao-ok');
+  const btnCancelar = document.getElementById('confirmacao-cancelar');
+  btnOk.textContent = textoConfirmar;
+  btnOk.className = `btn ${classeConfirmar}`;
+
+  abrirModal('modal-confirmacao');
+
+  return new Promise(resolve => {
+    const finalizar = resultado => {
+      btnOk.removeEventListener('click', aoConfirmar);
+      btnCancelar.removeEventListener('click', aoCancelar);
+      overlay.removeEventListener('click', aoClicarFundo);
+      document.removeEventListener('keydown', aoPressionarEsc);
+      fecharModal('modal-confirmacao');
+      resolve(resultado);
+    };
+
+    const aoConfirmar = () => finalizar(true);
+    const aoCancelar = () => finalizar(false);
+    const aoClicarFundo = e => {
+      if (e.target === overlay || e.target.closest('[data-fechar-modal]')) finalizar(false);
+    };
+    const aoPressionarEsc = e => {
+      if (e.key === 'Escape') finalizar(false);
+    };
+
+    btnOk.addEventListener('click', aoConfirmar);
+    btnCancelar.addEventListener('click', aoCancelar);
+    overlay.addEventListener('click', aoClicarFundo);
+    document.addEventListener('keydown', aoPressionarEsc);
+  });
+}
+
+export function exportarProgresso(perfil, cursos) {
+  const data = new Date().toLocaleDateString('pt-BR');
+  const texto = gerarTextoRelatorio(perfil, cursos, data);
+  const blob = new Blob([texto], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  const nomeSlug = String(perfil.nome || 'aluno')
+    .trim()
+    .replace(/\s+/g, '-')
+    .toLowerCase();
+
+  link.href = url;
+  link.download = `hub-estudos-${nomeSlug}-${data.replace(/\//g, '-')}.txt`;
+  link.click();
   URL.revokeObjectURL(url);
+}
+
+export function tratarErro(err, fallback) {
+  return traduzirErroSupabase(err, fallback);
 }

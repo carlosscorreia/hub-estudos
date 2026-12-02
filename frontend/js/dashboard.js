@@ -1,110 +1,160 @@
-let dadosAluno    = null;
-let ordenacaoAtual = 'nome'; // 'nome' | 'progresso' | 'status'
-let termoBusca    = '';
+import {
+  abrirModal,
+  comCarregamento,
+  configurarModais,
+  confirmarAcao,
+  exportarProgresso,
+  fecharModal,
+  limparAlerta,
+  mostrarAlerta,
+  obterSessaoEPerfil,
+  tratarErro
+} from './api.js';
+import { renderizarHeader } from './header.js';
+import {
+  badgeStatus,
+  calcularProgresso,
+  escaparHtml,
+  formatarData,
+  validarMetaHoras,
+  validarUrlHttp
+} from './utils.js';
 
-async function carregarDashboard() {
+let contexto = null;
+let cursosAluno = [];
+let ordenacaoAtual = 'nome';
+let termoBusca = '';
+
+async function iniciarDashboard() {
+  configurarModais();
+
   try {
-    const res  = await apiFetch('/api/alunos/me');
-    dadosAluno = res.dados;
-    renderizarBV();
-    calcularStats(dadosAluno.cursos);
+    contexto = await obterSessaoEPerfil();
+    if (!contexto) return;
+
+    renderizarHeader('dashboard', contexto.perfil.nome);
+    registrarEventos();
+    await carregarDadosDashboard();
+  } catch (err) {
+    mostrarAlerta('alerta-dash', tratarErro(err, 'Erro ao inicializar dashboard.'));
+  }
+}
+
+async function carregarDadosDashboard() {
+  const { supabase, perfil } = contexto;
+
+  try {
+    const [{ data: perfilAtualizado, error: perfilError }, { data: cursos, error: cursosError }] =
+      await Promise.all([
+        supabase
+          .from('perfis')
+          .select('id, nome, email, role, linkedin, meta_horas_semana, bio, criado_em')
+          .eq('id', perfil.id)
+          .single(),
+        supabase
+          .from('cursos')
+          .select('id, nome, instituicao, data_inicio, previsao, status, origem, nota_final, certificado_url, criado_em, materias(id, nome, status, assuntos(id, titulo, status, prioridade, anotacao))')
+          .eq('aluno_id', perfil.id)
+          .order('criado_em', { ascending: false })
+      ]);
+
+    if (perfilError) throw perfilError;
+    if (cursosError) throw cursosError;
+
+    contexto.perfil = perfilAtualizado;
+    cursosAluno = cursos || [];
+
+    renderizarBoasVindas();
+    renderizarEstatisticas();
     aplicarFiltroEOrdem();
     preencherFormPerfil();
   } catch (err) {
-    mostrarAlerta('alerta-dash', 'Erro ao carregar dados: ' + err.message);
+    mostrarAlerta('alerta-dash', `Erro ao carregar dados: ${tratarErro(err)}`);
   }
 }
 
-// ─── Boas-vindas ──────────────────────────────────────────
-function renderizarBV() {
-  document.getElementById('nome-aluno').textContent = `Olá, ${dadosAluno.nome}!`;
-  const total = dadosAluno.cursos.length;
-  document.getElementById('subtitulo-bv').textContent = total === 0
-    ? 'Você ainda não tem cursos. Adicione um para começar!'
+function renderizarBoasVindas() {
+  const { perfil } = contexto;
+  const total = cursosAluno.length;
+
+  document.getElementById('nome-aluno').textContent = `Olá, ${perfil.nome}!`;
+
+  let subtitulo = total === 0
+    ? 'Você ainda não tem cursos. Adicione um para começar.'
     : `Você tem ${total} curso${total > 1 ? 's' : ''} cadastrado${total > 1 ? 's' : ''}.`;
-}
 
-// ─── Estatísticas ─────────────────────────────────────────
-function calcularStats(cursos) {
-  let emAndamento = 0, concluidosCurso = 0, totalAss = 0, assConc = 0;
-
-  for (const c of cursos) {
-    if (c.status === 'em andamento') emAndamento++;
-    if (c.status === 'concluído')    concluidosCurso++;
-    for (const m of c.materias)
-      for (const a of m.assuntos) {
-        totalAss++;
-        if (a.status === 'concluído') assConc++;
-      }
+  if (perfil.meta_horas_semana) {
+    subtitulo += ` Meta semanal: ${perfil.meta_horas_semana}h.`;
   }
 
-  const pctGeral = totalAss ? Math.round(assConc / totalAss * 100) : 0;
-  document.getElementById('stat-em-andamento').textContent     = emAndamento;
+  document.getElementById('subtitulo-bv').textContent = subtitulo;
+}
+
+function renderizarEstatisticas() {
+  let emAndamento = 0;
+  let concluidosCurso = 0;
+  let totalAssuntos = 0;
+  let assuntosConcluidos = 0;
+
+  for (const curso of cursosAluno) {
+    if (curso.status === 'em andamento') emAndamento++;
+    if (curso.status === 'concluído') concluidosCurso++;
+
+    for (const materia of curso.materias || []) {
+      for (const assunto of materia.assuntos || []) {
+        totalAssuntos++;
+        if (assunto.status === 'concluído') assuntosConcluidos++;
+      }
+    }
+  }
+
+  const pctGeral = totalAssuntos ? Math.round((assuntosConcluidos / totalAssuntos) * 100) : 0;
+  document.getElementById('stat-em-andamento').textContent = emAndamento;
   document.getElementById('stat-concluidos-curso').textContent = concluidosCurso;
-  document.getElementById('stat-ass-concluidos').textContent   = assConc;
-  document.getElementById('stat-progresso-geral').textContent  = pctGeral + '%';
-}
-
-// ─── Busca rápida ─────────────────────────────────────────
-function onBusca(valor) {
-  termoBusca = valor.toLowerCase().trim();
-  aplicarFiltroEOrdem();
-}
-
-// ─── Ordenação ────────────────────────────────────────────
-function onOrdenacao(valor) {
-  ordenacaoAtual = valor;
-  aplicarFiltroEOrdem();
-
-  // Destaca botão ativo
-  document.querySelectorAll('.btn-ordem').forEach(b => b.classList.remove('ativo'));
-  const btn = document.querySelector(`.btn-ordem[data-ordem="${valor}"]`);
-  if (btn) btn.classList.add('ativo');
+  document.getElementById('stat-ass-concluidos').textContent = assuntosConcluidos;
+  document.getElementById('stat-progresso-geral').textContent = `${pctGeral}%`;
 }
 
 function aplicarFiltroEOrdem() {
-  let cursos = [...dadosAluno.cursos];
+  let filtrados = [...cursosAluno];
 
-  // Filtro por busca
   if (termoBusca) {
-    cursos = cursos.filter(c =>
+    filtrados = filtrados.filter(c =>
       c.nome.toLowerCase().includes(termoBusca) ||
       (c.instituicao || '').toLowerCase().includes(termoBusca)
     );
   }
 
-  // Ordenação
   const ordemStatus = { 'em andamento': 0, 'não iniciado': 1, 'concluído': 2 };
   if (ordenacaoAtual === 'progresso') {
-    cursos.sort((a, b) => calcularProgresso(b) - calcularProgresso(a));
+    filtrados.sort((a, b) => calcularProgresso(b) - calcularProgresso(a));
   } else if (ordenacaoAtual === 'status') {
-    cursos.sort((a, b) => (ordemStatus[a.status] ?? 9) - (ordemStatus[b.status] ?? 9));
+    filtrados.sort((a, b) => (ordemStatus[a.status] ?? 9) - (ordemStatus[b.status] ?? 9));
   } else {
-    cursos.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    filtrados.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   }
 
-  renderizarCursos(cursos);
+  renderizarCursos(filtrados);
 }
 
-// ─── Renderizar cursos ────────────────────────────────────
 function renderizarCursos(cursos) {
   const lista = document.getElementById('lista-cursos');
 
-  if (cursos.length === 0 && termoBusca) {
+  if (cursosAluno.length === 0) {
     lista.innerHTML = `
-      <div style="text-align:center;padding:40px;color:var(--cor-texto-sub);grid-column:1/-1">
-        <p>Nenhum curso encontrado para "<strong style="color:var(--cor-texto)">${escaparHtml(termoBusca)}</strong>".</p>
+      <div class="estado-vazio">
+        <p>Você ainda não adicionou nenhum curso.</p>
+        <button type="button" class="btn btn-primario" data-abrir-novo-curso>
+          + Adicionar curso
+        </button>
       </div>`;
     return;
   }
 
-  if (dadosAluno.cursos.length === 0) {
+  if (cursos.length === 0 && termoBusca) {
     lista.innerHTML = `
-      <div style="text-align:center;padding:48px 20px;color:var(--cor-texto-sub);grid-column:1/-1">
-        <p style="margin-bottom:16px">Nenhum curso ainda.</p>
-        <button class="btn btn-primario" onclick="abrirModal('modal-curso-personalizado')">
-          + Adicionar curso
-        </button>
+      <div class="estado-vazio">
+        <p>Nenhum curso encontrado para "<strong>${escaparHtml(termoBusca)}</strong>".</p>
       </div>`;
     return;
   }
@@ -112,104 +162,203 @@ function renderizarCursos(cursos) {
   lista.innerHTML = cursos.map(curso => {
     const pct = calcularProgresso(curso);
     const idSeguro = escaparHtml(curso.id);
+    const detalhes = [
+      escaparHtml(curso.instituicao || 'Instituição não informada'),
+      curso.data_inicio ? `Início: ${escaparHtml(formatarData(curso.data_inicio))}` : '',
+      curso.previsao ? `Término: ${escaparHtml(formatarData(curso.previsao))}` : ''
+    ].filter(Boolean).join(' &middot; ');
+
     return `
-      <div class="curso-card" onclick="irParaCurso('${idSeguro}')">
+      <article class="curso-card">
         <div class="curso-card__header">
-          <span class="curso-card__nome">${escaparHtml(curso.nome)}</span>
+          <a href="curso.html?cursoId=${idSeguro}" class="curso-card__nome">${escaparHtml(curso.nome)}</a>
           ${badgeStatus(curso.status)}
         </div>
-        <p class="curso-card__inst">
-          ${escaparHtml(curso.instituicao || 'Instituição não informada')}
-          ${curso.dataInicio  ? ' &middot; Início: ' + escaparHtml(formatarData(curso.dataInicio)) : ''}
-          ${curso.previsao    ? ' &middot; Término: ' + escaparHtml(formatarData(curso.previsao)) : ''}
-        </p>
+        <p class="curso-card__inst">${detalhes}</p>
         <div class="progresso">
           <div class="progresso__info">
-            <span>Progresso</span><span>${pct}%</span>
+            <span>Progresso</span>
+            <span>${pct}%</span>
           </div>
-          <div class="progresso__barra">
+          <div class="progresso__barra" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100">
             <div class="progresso__fill" style="width:${pct}%"></div>
           </div>
         </div>
-        <div class="curso-card__footer" onclick="event.stopPropagation()">
-          <button class="btn btn-primario btn-sm" onclick="irParaCurso('${idSeguro}')">Abrir</button>
-          <button class="btn btn-secundario btn-sm"
-            onclick="confirmarDeletar('${idSeguro}')">Remover</button>
+        <div class="curso-card__footer">
+          <a href="curso.html?cursoId=${idSeguro}" class="btn btn-primario btn-sm">Abrir</a>
+          <button type="button" class="btn btn-secundario btn-sm" data-remover-curso="${idSeguro}">
+            Remover
+          </button>
         </div>
-      </div>`;
+      </article>`;
   }).join('');
 }
 
-function irParaCurso(id) { window.location.href = `curso.html?cursoId=${id}`; }
-
-// ─── Perfil ───────────────────────────────────────────────
 function preencherFormPerfil() {
-  document.getElementById('perf-linkedin').value = dadosAluno.linkedin || '';
-  document.getElementById('perf-horas').value    = dadosAluno.meta_horas_semana || '';
-  document.getElementById('perf-bio').value      = dadosAluno.bio || '';
+  const { perfil } = contexto;
+  document.getElementById('perf-linkedin').value = perfil.linkedin || '';
+  document.getElementById('perf-horas').value = perfil.meta_horas_semana || '';
+  document.getElementById('perf-bio').value = perfil.bio || '';
 }
 
-async function salvarPerfil() {
-  const linkedin   = document.getElementById('perf-linkedin').value.trim();
-  const horasValor = document.getElementById('perf-horas').value.trim();
-  const bio        = document.getElementById('perf-bio').value.trim();
+async function salvarPerfil(event) {
+  event.preventDefault();
+  limparAlerta('alerta-perfil');
 
-  let meta_horas_semana = null;
-  if (horasValor !== '') {
-    const horas = Number(horasValor);
-    if (!Number.isInteger(horas) || horas < 1 || horas > 168) {
-      mostrarAlerta('alerta-perfil', 'A meta semanal deve ser um número inteiro entre 1 e 168.');
+  const linkedin = document.getElementById('perf-linkedin').value.trim();
+  const horasValor = document.getElementById('perf-horas').value.trim();
+  const bio = document.getElementById('perf-bio').value.trim();
+
+  if (!validarUrlHttp(linkedin)) {
+    mostrarAlerta('alerta-perfil', 'Informe uma URL válida para o LinkedIn (começando com http:// ou https://).');
+    return;
+  }
+
+  const validacaoHoras = validarMetaHoras(horasValor);
+  if (!validacaoHoras.valido) {
+    mostrarAlerta('alerta-perfil', validacaoHoras.erro);
+    return;
+  }
+
+  const botao = event.submitter || document.getElementById('btn-salvar-perfil');
+  await comCarregamento(botao, 'Salvando...', async () => {
+    try {
+      const { supabase, perfil } = contexto;
+      const { error } = await supabase
+        .from('perfis')
+        .update({
+          linkedin: linkedin || null,
+          meta_horas_semana: validacaoHoras.valor,
+          bio: bio || null
+        })
+        .eq('id', perfil.id);
+
+      if (error) throw error;
+
+      fecharModal('modal-perfil');
+      mostrarAlerta('alerta-dash', 'Perfil atualizado com sucesso.', 'sucesso');
+      await carregarDadosDashboard();
+    } catch (err) {
+      mostrarAlerta('alerta-perfil', tratarErro(err, 'Erro ao atualizar perfil.'));
+    }
+  });
+}
+
+async function criarCursoPersonalizado(event) {
+  event.preventDefault();
+  limparAlerta('alerta-novo-curso');
+
+  const nome = document.getElementById('nc-nome').value.trim();
+  const instituicao = document.getElementById('nc-inst').value.trim();
+  const dataInicio = document.getElementById('nc-inicio').value;
+  const previsao = document.getElementById('nc-prev').value;
+
+  if (!nome) {
+    mostrarAlerta('alerta-novo-curso', 'O nome do curso é obrigatório.');
+    return;
+  }
+
+  if (dataInicio && previsao && previsao < dataInicio) {
+    mostrarAlerta('alerta-novo-curso', 'A previsão de conclusão não pode ser anterior ao início.');
+    return;
+  }
+
+  const botao = event.submitter || document.getElementById('btn-criar-curso');
+  await comCarregamento(botao, 'Criando...', async () => {
+    try {
+      const { supabase, perfil } = contexto;
+      const { error } = await supabase.from('cursos').insert({
+        aluno_id: perfil.id,
+        nome,
+        instituicao: instituicao || null,
+        data_inicio: dataInicio || new Date().toISOString().split('T')[0],
+        previsao: previsao || null,
+        origem: 'personalizado',
+        status: 'em andamento'
+      });
+
+      if (error) throw error;
+
+      event.target.reset();
+      fecharModal('modal-curso-personalizado');
+      mostrarAlerta('alerta-dash', 'Curso criado com sucesso.', 'sucesso');
+      await carregarDadosDashboard();
+    } catch (err) {
+      mostrarAlerta('alerta-novo-curso', tratarErro(err, 'Erro ao criar curso.'));
+    }
+  });
+}
+
+async function removerCurso(cursoId) {
+  const curso = cursosAluno.find(c => c.id === cursoId);
+  const nome = curso ? curso.nome : 'este curso';
+
+  const confirmado = await confirmarAcao({
+    titulo: 'Remover curso',
+    mensagem: `Deseja remover o curso "${nome}"?`,
+    descricao: 'Todas as matérias, assuntos e anotações deste curso serão excluídos.',
+    textoConfirmar: 'Remover'
+  });
+
+  if (!confirmado) return;
+
+  try {
+    const { supabase } = contexto;
+    const { error } = await supabase.from('cursos').delete().eq('id', cursoId);
+    if (error) throw error;
+
+    mostrarAlerta('alerta-dash', `Curso "${nome}" removido.`, 'sucesso');
+    await carregarDadosDashboard();
+  } catch (err) {
+    mostrarAlerta('alerta-dash', tratarErro(err, 'Erro ao remover curso.'));
+  }
+}
+
+function registrarEventos() {
+  document.getElementById('btn-editar-perfil')?.addEventListener('click', () => {
+    limparAlerta('alerta-perfil');
+    preencherFormPerfil();
+    abrirModal('modal-perfil');
+  });
+
+  document.getElementById('btn-novo-curso')?.addEventListener('click', () => {
+    limparAlerta('alerta-novo-curso');
+    abrirModal('modal-curso-personalizado');
+  });
+
+  document.getElementById('btn-exportar')?.addEventListener('click', () => {
+    exportarProgresso(contexto.perfil, cursosAluno);
+  });
+
+  document.getElementById('input-busca-cursos')?.addEventListener('input', event => {
+    termoBusca = event.target.value.toLowerCase().trim();
+    aplicarFiltroEOrdem();
+  });
+
+  document.querySelectorAll('.btn-ordem').forEach(btn => {
+    btn.addEventListener('click', () => {
+      ordenacaoAtual = btn.dataset.ordem;
+      document.querySelectorAll('.btn-ordem').forEach(b => b.classList.remove('ativo'));
+      btn.classList.add('ativo');
+      aplicarFiltroEOrdem();
+    });
+  });
+
+  document.getElementById('lista-cursos')?.addEventListener('click', event => {
+    const btnRemover = event.target.closest('[data-remover-curso]');
+    if (btnRemover) {
+      removerCurso(btnRemover.dataset.removerCurso);
       return;
     }
-    meta_horas_semana = horas;
-  }
 
-  try {
-    await apiFetch('/api/alunos/me', 'PUT', { linkedin, meta_horas_semana, bio });
-    mostrarAlerta('alerta-perfil', 'Perfil atualizado!', 'sucesso');
-    setTimeout(() => fecharModal('modal-perfil'), 1200);
-    await carregarDashboard();
-  } catch (err) {
-    mostrarAlerta('alerta-perfil', err.message);
-  }
+    if (event.target.closest('[data-abrir-novo-curso]')) {
+      limparAlerta('alerta-novo-curso');
+      abrirModal('modal-curso-personalizado');
+    }
+  });
+
+  document.getElementById('form-perfil')?.addEventListener('submit', salvarPerfil);
+  document.getElementById('form-novo-curso')?.addEventListener('submit', criarCursoPersonalizado);
 }
 
-// ─── Curso personalizado ──────────────────────────────────
-async function criarCursoPersonalizado() {
-  const nome       = document.getElementById('nc-nome').value.trim();
-  const instituicao = document.getElementById('nc-inst').value.trim();
-  const previsao   = document.getElementById('nc-prev').value;
-  const dataInicio = document.getElementById('nc-inicio').value;
-
-  if (!nome) { mostrarAlerta('alerta-novo-curso', 'Nome do curso é obrigatório.'); return; }
-
-  try {
-    await apiFetch('/api/alunos/me/cursos', 'POST',
-      { nome, instituicao, previsao, dataInicio, origem: 'personalizado' });
-    fecharModal('modal-curso-personalizado');
-    ['nc-nome','nc-inst','nc-prev','nc-inicio'].forEach(id => {
-      document.getElementById(id).value = '';
-    });
-    await carregarDashboard();
-  } catch (err) {
-    mostrarAlerta('alerta-novo-curso', err.message);
-  }
-}
-
-// ─── Deletar curso ────────────────────────────────────────
-async function confirmarDeletar(cId) {
-  const curso = dadosAluno?.cursos.find(c => c.id === cId);
-  const nome  = curso ? curso.nome : 'este curso';
-  if (!confirm(`Remover o curso "${nome}"? Esta ação não pode ser desfeita.`)) return;
-  try {
-    await apiFetch(`/api/alunos/me/cursos/${cId}`, 'DELETE');
-    await carregarDashboard();
-  } catch (err) {
-    mostrarAlerta('alerta-dash', err.message);
-  }
-}
-
-// ─── Exportar ─────────────────────────────────────────────
-function exportar() {
-  if (dadosAluno) exportarProgresso(dadosAluno);
-}
+iniciarDashboard();
