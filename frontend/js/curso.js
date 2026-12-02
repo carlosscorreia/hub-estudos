@@ -1,3 +1,5 @@
+import { obterSessaoEPerfil } from './api.js';
+import { atualizarNomeHeader, renderizarHeader } from './header.js';
 import {
   abrirModal,
   comCarregamento,
@@ -6,10 +8,8 @@ import {
   fecharModal,
   limparAlerta,
   mostrarAlerta,
-  obterSessaoEPerfil,
-  tratarErro
-} from './api.js';
-import { renderizarHeader } from './header.js';
+  renderizarEstadoErro
+} from './ui.js';
 import {
   badgePrioridade,
   badgeStatus,
@@ -19,8 +19,10 @@ import {
   formatarData,
   ordenarPorOrdemECriacao,
   proximoStatusAssunto,
+  traduzirErroSupabase,
   validarNotaFinal,
-  validarUrlHttp
+  validarUrlHttp,
+  validarUuid
 } from './utils.js';
 
 const ICONE_EDITAR = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
@@ -34,6 +36,20 @@ let cursoAtual = null;
 let materiaAlvo = null;
 let assuntoAlvo = null;
 const materiasAbertas = new Set();
+const assuntosEmAtualizacao = new Set();
+
+function exibirCursoIndisponivel(mensagem) {
+  document.getElementById('loading-curso').hidden = true;
+  document.getElementById('btn-nova-materia').hidden = true;
+  const lista = document.getElementById('materias-lista');
+  lista.hidden = false;
+  renderizarEstadoErro(lista, mensagem, {
+    textoBotao: 'Ir para o dashboard',
+    aoTentar: () => {
+      window.location.href = 'dashboard.html';
+    }
+  });
+}
 
 async function iniciarCurso() {
   if (!cursoId) {
@@ -42,17 +58,27 @@ async function iniciarCurso() {
   }
 
   configurarModais();
+  renderizarHeader({ paginaAtiva: 'dashboard' });
+
+  if (!validarUuid(cursoId)) {
+    exibirCursoIndisponivel('Curso não encontrado ou endereço inválido.');
+    return;
+  }
 
   try {
     contexto = await obterSessaoEPerfil();
     if (!contexto) return;
 
-    renderizarHeader('dashboard', contexto.perfil.nome);
+    atualizarNomeHeader(contexto.perfil.nome);
     registrarEventos();
     await carregarCurso();
   } catch (err) {
+    const msg = traduzirErroSupabase(err, 'Erro ao carregar curso.');
     document.getElementById('loading-curso').hidden = true;
-    mostrarAlerta('alerta-curso', tratarErro(err, 'Erro ao carregar curso.'));
+    mostrarAlerta('alerta-curso', msg);
+    const lista = document.getElementById('materias-lista');
+    lista.hidden = false;
+    renderizarEstadoErro(lista, msg, { aoTentar: () => window.location.reload() });
   }
 }
 
@@ -69,7 +95,7 @@ async function carregarCurso() {
 
     if (error) throw error;
     if (!curso) {
-      window.location.href = 'dashboard.html';
+      exibirCursoIndisponivel('Curso não encontrado ou você não tem acesso a ele.');
       return;
     }
 
@@ -79,6 +105,7 @@ async function carregarCurso() {
     }));
 
     cursoAtual = curso;
+    document.getElementById('btn-nova-materia').hidden = false;
 
     renderizarTopo();
     renderizarMaterias();
@@ -87,8 +114,14 @@ async function carregarCurso() {
     document.getElementById('curso-topo').hidden = false;
     document.getElementById('materias-lista').hidden = false;
   } catch (err) {
+    const msg = `Erro ao carregar curso: ${traduzirErroSupabase(err)}`;
     document.getElementById('loading-curso').hidden = true;
-    mostrarAlerta('alerta-curso', `Erro ao carregar curso: ${tratarErro(err)}`);
+    mostrarAlerta('alerta-curso', msg);
+    if (!cursoAtual) {
+      const lista = document.getElementById('materias-lista');
+      lista.hidden = false;
+      renderizarEstadoErro(lista, msg, { aoTentar: carregarCurso });
+    }
   }
 }
 
@@ -105,7 +138,7 @@ function renderizarTopo() {
     c.nota_final !== null && c.nota_final !== undefined ? `Nota: ${c.nota_final}` : '';
 
   const certEl = document.getElementById('curso-certificado');
-  if (c.certificado_url) {
+  if (c.certificado_url && validarUrlHttp(c.certificado_url)) {
     certEl.innerHTML = `<a href="${escaparHtml(c.certificado_url)}" target="_blank" rel="noopener noreferrer">Certificado</a>`;
   } else {
     certEl.textContent = '';
@@ -136,6 +169,11 @@ function renderizarMaterias() {
   lista.innerHTML = cursoAtual.materias.map(m => {
     const aberta = materiasAbertas.has(m.id);
     const mIdSeguro = escaparHtml(m.id);
+    const assuntos = m.assuntos || [];
+    const concluidos = assuntos.filter(a => a.status === 'concluído').length;
+    const contagemHtml = assuntos.length
+      ? `<span class="materia-contagem">${concluidos}/${assuntos.length}</span>`
+      : '';
 
     return `
       <article class="materia-card ${aberta ? 'aberta' : ''}" id="mat-${mIdSeguro}">
@@ -147,6 +185,7 @@ function renderizarMaterias() {
             <span class="materia-chevron" aria-hidden="true">&#9654;</span>
             ${dotStatus(m.status)}
             <span class="materia-nome">${escaparHtml(m.nome)}</span>
+            ${contagemHtml}
             ${badgeStatus(m.status)}
           </button>
           <div class="materia-acoes">
@@ -161,7 +200,7 @@ function renderizarMaterias() {
                     class="btn-icone btn-icone--perigo"
                     title="Remover matéria"
                     aria-label="Remover matéria ${escaparHtml(m.nome)}"
-                    data-deletar-materia="${mIdSeguro}">
+                    data-remover-materia="${mIdSeguro}">
               ${ICONE_REMOVER}
             </button>
           </div>
@@ -176,21 +215,22 @@ function renderizarAssuntos(materia) {
   const assuntos = materia.assuntos || [];
 
   const itensHtml = !assuntos.length
-    ? '<p class="assuntos-vazio">Nenhum assunto nesta matéria ainda.</p>'
+    ? '<p class="estado-vazio-inline">Nenhum assunto nesta matéria ainda.</p>'
     : assuntos.map(a => {
       const aIdSeguro = escaparHtml(a.id);
-      const temAnotacao = Boolean(a.anotacao);
       const proxStatus = proximoStatusAssunto(a.status);
+      const carregando = assuntosEmAtualizacao.has(a.id);
 
       return `
-        <div class="assunto-item ${temAnotacao ? 'assunto-item--com-anotacao' : ''}">
+        <div class="assunto-item">
           <div class="assunto-linha-principal">
             <div class="assunto-esq">
               <button type="button"
                       class="btn-status-rapido"
                       title="Alterar status para ${escaparHtml(proxStatus)}"
                       aria-label="Alterar status de ${escaparHtml(a.titulo)} para ${escaparHtml(proxStatus)}"
-                      data-ciclar-assunto="${mIdSeguro}:${aIdSeguro}">
+                      data-ciclar-assunto="${mIdSeguro}:${aIdSeguro}"
+                      ${carregando ? 'disabled' : ''}>
                 ${dotStatus(a.status)}
               </button>
               <span class="assunto-titulo">${escaparHtml(a.titulo)}</span>
@@ -212,13 +252,13 @@ function renderizarAssuntos(materia) {
                         class="btn-icone btn-icone--perigo"
                         title="Remover assunto"
                         aria-label="Remover assunto ${escaparHtml(a.titulo)}"
-                        data-deletar-assunto="${mIdSeguro}:${aIdSeguro}">
+                        data-remover-assunto="${mIdSeguro}:${aIdSeguro}">
                   ${ICONE_REMOVER}
                 </button>
               </div>
             </div>
           </div>
-          ${temAnotacao
+          ${a.anotacao
             ? `<p class="assunto-anotacao">${escaparHtml(a.anotacao)}</p>`
             : ''}
         </div>`;
@@ -299,10 +339,17 @@ async function salvarEdicaoCurso(event) {
 
       fecharModal('modal-editar-curso');
       await carregarCurso();
+      mostrarAlerta('alerta-curso', 'Curso atualizado com sucesso.', 'sucesso');
     } catch (err) {
-      mostrarAlerta('alerta-edit-curso', tratarErro(err, 'Erro ao atualizar curso.'));
+      mostrarAlerta('alerta-edit-curso', traduzirErroSupabase(err, 'Erro ao atualizar curso.'));
     }
   });
+}
+
+function abrirModalAddMateria() {
+  limparAlerta('alerta-add-mat');
+  document.getElementById('form-add-materia')?.reset();
+  abrirModal('modal-add-materia');
 }
 
 async function adicionarMateria(event) {
@@ -336,8 +383,9 @@ async function adicionarMateria(event) {
       event.target.reset();
       fecharModal('modal-add-materia');
       await carregarCurso();
+      mostrarAlerta('alerta-curso', `Matéria "${nome}" adicionada.`, 'sucesso');
     } catch (err) {
-      mostrarAlerta('alerta-add-mat', tratarErro(err, 'Erro ao adicionar matéria.'));
+      mostrarAlerta('alerta-add-mat', traduzirErroSupabase(err, 'Erro ao adicionar matéria.'));
     }
   });
 }
@@ -349,7 +397,6 @@ function abrirEditarMateria(mId) {
 
   limparAlerta('alerta-edit-mat');
   document.getElementById('em-nome').value = materia.nome;
-  document.getElementById('em-status').value = materia.status;
   abrirModal('modal-editar-materia');
 }
 
@@ -358,7 +405,6 @@ async function salvarEdicaoMateria(event) {
   limparAlerta('alerta-edit-mat');
 
   const nome = document.getElementById('em-nome').value.trim();
-  const status = document.getElementById('em-status').value;
   if (!nome) {
     mostrarAlerta('alerta-edit-mat', 'O nome da matéria é obrigatório.');
     return;
@@ -370,20 +416,21 @@ async function salvarEdicaoMateria(event) {
       const { supabase } = contexto;
       const { error } = await supabase
         .from('materias')
-        .update({ nome, status })
+        .update({ nome })
         .eq('id', materiaAlvo);
 
       if (error) throw error;
 
       fecharModal('modal-editar-materia');
       await carregarCurso();
+      mostrarAlerta('alerta-curso', 'Matéria atualizada.', 'sucesso');
     } catch (err) {
-      mostrarAlerta('alerta-edit-mat', tratarErro(err, 'Erro ao atualizar matéria.'));
+      mostrarAlerta('alerta-edit-mat', traduzirErroSupabase(err, 'Erro ao atualizar matéria.'));
     }
   });
 }
 
-async function deletarMateria(mId) {
+async function removerMateria(mId) {
   const materia = cursoAtual.materias.find(x => x.id === mId);
   const nome = materia ? materia.nome : 'esta matéria';
 
@@ -403,15 +450,16 @@ async function deletarMateria(mId) {
 
     materiasAbertas.delete(mId);
     await carregarCurso();
+    mostrarAlerta('alerta-curso', `Matéria "${nome}" removida.`, 'sucesso');
   } catch (err) {
-    mostrarAlerta('alerta-curso', tratarErro(err, 'Erro ao remover matéria.'));
+    mostrarAlerta('alerta-curso', traduzirErroSupabase(err, 'Erro ao remover matéria.'));
   }
 }
 
 function abrirAddAssunto(mId) {
   materiaAlvo = mId;
   limparAlerta('alerta-add-ass');
-  document.getElementById('aa-titulo').value = '';
+  document.getElementById('form-add-assunto')?.reset();
   document.getElementById('aa-prioridade').value = 'média';
   abrirModal('modal-add-assunto');
 }
@@ -447,8 +495,9 @@ async function adicionarAssunto(event) {
       materiasAbertas.add(materiaAlvo);
       fecharModal('modal-add-assunto');
       await carregarCurso();
+      mostrarAlerta('alerta-curso', `Assunto "${titulo}" adicionado.`, 'sucesso');
     } catch (err) {
-      mostrarAlerta('alerta-add-ass', tratarErro(err, 'Erro ao adicionar assunto.'));
+      mostrarAlerta('alerta-add-ass', traduzirErroSupabase(err, 'Erro ao adicionar assunto.'));
     }
   });
 }
@@ -498,16 +547,22 @@ async function salvarEdicaoAssunto(event) {
       materiasAbertas.add(materiaAlvo);
       fecharModal('modal-editar-assunto');
       await carregarCurso();
+      mostrarAlerta('alerta-curso', 'Assunto atualizado.', 'sucesso');
     } catch (err) {
-      mostrarAlerta('alerta-edit-ass', tratarErro(err, 'Erro ao atualizar assunto.'));
+      mostrarAlerta('alerta-edit-ass', traduzirErroSupabase(err, 'Erro ao atualizar assunto.'));
     }
   });
 }
 
-async function ciclarStatusAssunto(mId, aId) {
-  const materia = cursoAtual.materias.find(x => x.id === mId);
+async function ciclarStatusAssunto(mId, aId, botao) {
+  if (assuntosEmAtualizacao.has(aId)) return;
+
+  const materia = cursoAtual?.materias.find(x => x.id === mId);
   const assunto = materia?.assuntos.find(x => x.id === aId);
   if (!assunto) return;
+
+  assuntosEmAtualizacao.add(aId);
+  if (botao) botao.disabled = true;
 
   const novoStatus = proximoStatusAssunto(assunto.status);
   try {
@@ -522,11 +577,14 @@ async function ciclarStatusAssunto(mId, aId) {
     materiasAbertas.add(mId);
     await carregarCurso();
   } catch (err) {
-    mostrarAlerta('alerta-curso', tratarErro(err, 'Erro ao atualizar status do assunto.'));
+    mostrarAlerta('alerta-curso', traduzirErroSupabase(err, 'Erro ao atualizar status do assunto.'));
+  } finally {
+    assuntosEmAtualizacao.delete(aId);
+    if (botao && document.contains(botao)) botao.disabled = false;
   }
 }
 
-async function deletarAssunto(mId, aId) {
+async function removerAssunto(mId, aId) {
   const materia = cursoAtual.materias.find(x => x.id === mId);
   const assunto = materia?.assuntos.find(x => x.id === aId);
   const titulo = assunto ? assunto.titulo : 'este assunto';
@@ -546,17 +604,15 @@ async function deletarAssunto(mId, aId) {
 
     materiasAbertas.add(mId);
     await carregarCurso();
+    mostrarAlerta('alerta-curso', `Assunto "${titulo}" removido.`, 'sucesso');
   } catch (err) {
-    mostrarAlerta('alerta-curso', tratarErro(err, 'Erro ao remover assunto.'));
+    mostrarAlerta('alerta-curso', traduzirErroSupabase(err, 'Erro ao remover assunto.'));
   }
 }
 
 function registrarEventos() {
   document.getElementById('btn-editar-curso')?.addEventListener('click', abrirEditarCurso);
-  document.getElementById('btn-nova-materia')?.addEventListener('click', () => {
-    limparAlerta('alerta-add-mat');
-    abrirModal('modal-add-materia');
-  });
+  document.getElementById('btn-nova-materia')?.addEventListener('click', abrirModalAddMateria);
 
   document.getElementById('form-editar-curso')?.addEventListener('submit', salvarEdicaoCurso);
   document.getElementById('form-add-materia')?.addEventListener('submit', adicionarMateria);
@@ -571,8 +627,7 @@ function registrarEventos() {
   document.getElementById('materias-lista')?.addEventListener('click', event => {
     const btnAbrirAddMat = event.target.closest('[data-abrir-add-materia]');
     if (btnAbrirAddMat) {
-      limparAlerta('alerta-add-mat');
-      abrirModal('modal-add-materia');
+      abrirModalAddMateria();
       return;
     }
 
@@ -593,9 +648,9 @@ function registrarEventos() {
       return;
     }
 
-    const btnDelMat = event.target.closest('[data-deletar-materia]');
-    if (btnDelMat) {
-      deletarMateria(btnDelMat.dataset.deletarMateria);
+    const btnRemMat = event.target.closest('[data-remover-materia]');
+    if (btnRemMat) {
+      removerMateria(btnRemMat.dataset.removerMateria);
       return;
     }
 
@@ -608,7 +663,7 @@ function registrarEventos() {
     const btnCiclar = event.target.closest('[data-ciclar-assunto]');
     if (btnCiclar) {
       const [mId, aId] = btnCiclar.dataset.ciclarAssunto.split(':');
-      ciclarStatusAssunto(mId, aId);
+      ciclarStatusAssunto(mId, aId, btnCiclar);
       return;
     }
 
@@ -619,10 +674,10 @@ function registrarEventos() {
       return;
     }
 
-    const btnDelAss = event.target.closest('[data-deletar-assunto]');
-    if (btnDelAss) {
-      const [mId, aId] = btnDelAss.dataset.deletarAssunto.split(':');
-      deletarAssunto(mId, aId);
+    const btnRemAss = event.target.closest('[data-remover-assunto]');
+    if (btnRemAss) {
+      const [mId, aId] = btnRemAss.dataset.removerAssunto.split(':');
+      removerAssunto(mId, aId);
     }
   });
 }

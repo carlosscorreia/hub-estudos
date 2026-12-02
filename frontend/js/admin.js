@@ -1,145 +1,48 @@
+import { chamarApiAdmin, obterSessaoEPerfil } from './api.js';
+import { renderizarHeader } from './header.js';
 import {
-  chamarApiAdmin,
+  abrirModal,
   comCarregamento,
   configurarModais,
   confirmarAcao,
-  logout,
+  fecharModal,
+  limparAlerta,
   mostrarAlerta,
-  obterSessaoEPerfil,
-  tratarErro
-} from './api.js';
+  renderizarEstadoErro
+} from './ui.js';
 import {
   badgePrioridade,
   badgeStatus,
   calcularProgresso,
   escaparHtml,
-  formatarData
+  formatarData,
+  traduzirErroSupabase
 } from './utils.js';
 
-const LIMITE_ALUNOS = 20;
-const LIMITE_CURSOS = 20;
-const LIMITE_CONCLUIDOS = 30;
+const SECOES = ['alunos', 'cursos', 'concluidos', 'pendentes', 'catalogo'];
 
-let contexto = null;
-let paginaAlunos = 1;
-let totalPaginasAlunos = 1;
-let paginaCursos = 1;
-let totalPaginasCursos = 1;
-let paginaConcluidos = 1;
-let totalPaginasConcluidos = 1;
-let alunoDetalheId = null;
-let secaoAtiva = null;
-let alunosPagina = [];
-
-async function iniciarAdmin() {
-  configurarModais();
-
-  try {
-    contexto = await obterSessaoEPerfil({
-      exigirAdmin: true,
-      caminhoLogin: '../index.html'
-    });
-    if (!contexto) return;
-
-    document.getElementById('nome-admin').textContent = contexto.perfil.nome || 'Administrador';
-    registrarEventos();
-    await carregarDashboard();
-  } catch (err) {
-    mostrarAlerta('alerta-admin', tratarErro(err, 'Erro ao carregar painel administrativo.'));
-  }
-}
-
-function mostrarSecao(id) {
-  const botoes = ['alunos', 'cursos', 'concluidos', 'pendentes'];
-
-  if (secaoAtiva === id) {
-    document.getElementById(`secao-${id}`).hidden = true;
-    const card = document.getElementById(`card-${id}`);
-    card?.classList.remove('ativo');
-    card?.setAttribute('aria-expanded', 'false');
-    secaoAtiva = null;
-    return;
-  }
-
-  for (const s of botoes) {
-    document.getElementById(`secao-${s}`).hidden = true;
-    const card = document.getElementById(`card-${s}`);
-    card?.classList.remove('ativo');
-    card?.setAttribute('aria-expanded', 'false');
-  }
-
-  const secao = document.getElementById(`secao-${id}`);
-  const cardAtivo = document.getElementById(`card-${id}`);
-  secao.hidden = false;
-  cardAtivo?.classList.add('ativo');
-  cardAtivo?.setAttribute('aria-expanded', 'true');
-  secao.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  secaoAtiva = id;
-
-  if (id === 'alunos') carregarAlunos(1);
-  if (id === 'cursos') carregarTodosCursos(1);
-  if (id === 'concluidos') carregarConcluidos(1);
-  if (id === 'pendentes') carregarPendentes();
-}
-
-async function carregarDashboard() {
-  const { supabase } = contexto;
-
-  try {
-    const [alunosRes, cursosRes, concluidosRes, pendentesRes] = await Promise.all([
-      supabase.from('perfis').select('id', { count: 'exact', head: true }).eq('role', 'aluno'),
-      supabase.from('cursos').select('id', { count: 'exact', head: true }),
-      supabase.from('assuntos').select('id', { count: 'exact', head: true }).eq('status', 'concluído'),
-      supabase.from('catalogo_cursos').select('id', { count: 'exact', head: true }).eq('aprovado', false)
-    ]);
-
-    for (const res of [alunosRes, cursosRes, concluidosRes, pendentesRes]) {
-      if (res.error) throw res.error;
-    }
-
-    document.getElementById('stat-alunos').textContent = alunosRes.count ?? 0;
-    document.getElementById('stat-cursos').textContent = cursosRes.count ?? 0;
-    document.getElementById('stat-concluidos').textContent = concluidosRes.count ?? 0;
-    document.getElementById('stat-pendentes').textContent = pendentesRes.count ?? 0;
-  } catch (err) {
-    mostrarAlerta('alerta-admin', `Erro ao carregar visão geral: ${tratarErro(err)}`);
-  }
-}
-
-async function carregarAlunos(pagina) {
-  paginaAlunos = pagina;
-  const corpo = document.getElementById('tabela-body');
-  corpo.innerHTML = '<tr><td colspan="5" class="tabela-vazia"><div class="spinner"></div></td></tr>';
-
-  try {
-    const { supabase } = contexto;
-    const inicio = (pagina - 1) * LIMITE_ALUNOS;
-    const fim = inicio + LIMITE_ALUNOS - 1;
-
-    const { data: dados, count, error } = await supabase
-      .from('perfis')
-      .select('id, nome, email, criado_em, cursos(id)', { count: 'exact' })
-      .eq('role', 'aluno')
-      .order('criado_em', { ascending: false })
-      .range(inicio, fim);
-
-    if (error) throw error;
-
-    alunosPagina = dados || [];
-    const total = count ?? 0;
-    totalPaginasAlunos = Math.max(1, Math.ceil(total / LIMITE_ALUNOS));
-
-    document.getElementById('pag-info').textContent =
-      `Página ${pagina} de ${totalPaginasAlunos} · ${total} alunos`;
-    document.getElementById('btn-anterior').disabled = pagina <= 1;
-    document.getElementById('btn-proximo').disabled = pagina >= totalPaginasAlunos;
-
-    if (!alunosPagina.length) {
-      corpo.innerHTML = '<tr><td colspan="5" class="tabela-vazia">Nenhum aluno cadastrado.</td></tr>';
-      return;
-    }
-
-    corpo.innerHTML = alunosPagina.map(a => {
+const CONFIG_PAGINACAO = {
+  alunos: {
+    limite: 20,
+    colSpan: 5,
+    tabelaId: 'tabela-body',
+    infoId: 'pag-info',
+    btnAnteriorId: 'btn-anterior',
+    btnProximoId: 'btn-proximo',
+    rotuloPlural: 'alunos',
+    vazioMensagem: 'Nenhum aluno cadastrado.',
+    erroMensagem: 'Erro ao listar alunos',
+    buscar: (supabase, inicio, fim) =>
+      supabase
+        .from('perfis')
+        .select('id, nome, email, criado_em, cursos(id)', { count: 'exact' })
+        .eq('role', 'aluno')
+        .order('criado_em', { ascending: false })
+        .range(inicio, fim),
+    aoCarregar: dados => {
+      alunosPagina = dados;
+    },
+    renderizarLinha: a => {
       const idSeguro = escaparHtml(a.id);
       const qtdCursos = (a.cursos || []).length;
       return `
@@ -155,15 +58,234 @@ async function carregarAlunos(pagina) {
             </div>
           </td>
         </tr>`;
-    }).join('');
+    }
+  },
+  cursos: {
+    limite: 20,
+    colSpan: 4,
+    tabelaId: 'tabela-cursos',
+    infoId: 'pag-cursos-info',
+    btnAnteriorId: 'btn-cursos-anterior',
+    btnProximoId: 'btn-cursos-proximo',
+    rotuloPlural: 'cursos',
+    vazioMensagem: 'Nenhum curso cadastrado.',
+    erroMensagem: 'Erro ao listar cursos',
+    buscar: (supabase, inicio, fim) =>
+      supabase
+        .from('cursos')
+        .select('id, nome, status, aluno:perfis(nome, email), materias(assuntos(status))', { count: 'exact' })
+        .order('criado_em', { ascending: false })
+        .range(inicio, fim),
+    renderizarLinha: c => {
+      const pct = calcularProgresso(c);
+      return `
+        <tr>
+          <td class="celula-destaque">${escaparHtml(c.nome)}</td>
+          <td>
+            <div class="celula-destaque">${escaparHtml(c.aluno?.nome || '—')}</div>
+            <div class="celula-sub">${escaparHtml(c.aluno?.email || '')}</div>
+          </td>
+          <td>${badgeStatus(c.status)}</td>
+          <td>
+            <div class="progresso-mini">
+              <div class="progresso-mini__barra">
+                <div class="progresso-mini__fill" style="width:${pct}%"></div>
+              </div>
+              <span class="progresso-mini__pct">${pct}%</span>
+            </div>
+          </td>
+        </tr>`;
+    }
+  },
+  concluidos: {
+    limite: 30,
+    colSpan: 5,
+    tabelaId: 'tabela-concluidos',
+    infoId: 'pag-concluidos-info',
+    btnAnteriorId: 'btn-concluidos-anterior',
+    btnProximoId: 'btn-concluidos-proximo',
+    rotuloPlural: 'assuntos',
+    vazioMensagem: 'Nenhum assunto concluído ainda.',
+    erroMensagem: 'Erro ao listar assuntos',
+    buscar: (supabase, inicio, fim) =>
+      supabase
+        .from('assuntos')
+        .select('id, titulo, prioridade, materia:materias(nome, curso:cursos(nome, aluno:perfis(nome, email)))', { count: 'exact' })
+        .eq('status', 'concluído')
+        .order('criado_em', { ascending: false })
+        .range(inicio, fim),
+    renderizarLinha: a => `
+      <tr>
+        <td class="celula-destaque">${escaparHtml(a.titulo)}</td>
+        <td class="celula-secundaria">${escaparHtml(a.materia?.nome || '—')}</td>
+        <td class="celula-secundaria">${escaparHtml(a.materia?.curso?.nome || '—')}</td>
+        <td>
+          <div class="celula-destaque">${escaparHtml(a.materia?.curso?.aluno?.nome || '—')}</div>
+          <div class="celula-sub">${escaparHtml(a.materia?.curso?.aluno?.email || '')}</div>
+        </td>
+        <td>${badgePrioridade(a.prioridade)}</td>
+      </tr>`
+  }
+};
+
+const estadoPaginacao = {
+  alunos: { pagina: 1, totalPaginas: 1, reqId: 0 },
+  cursos: { pagina: 1, totalPaginas: 1, reqId: 0 },
+  concluidos: { pagina: 1, totalPaginas: 1, reqId: 0 }
+};
+
+let contexto = null;
+let alunoDetalhe = null;
+let secaoAtiva = null;
+let alunosPagina = [];
+let catalogoPublicados = [];
+let catalogoEditandoId = null;
+let reqCatalogoToken = 0;
+let reqAlunoDetalheToken = 0;
+
+async function iniciarAdmin() {
+  configurarModais();
+
+  try {
+    contexto = await obterSessaoEPerfil({
+      exigirAdmin: true,
+      caminhoLogin: '../index.html'
+    });
+    if (!contexto) return;
+
+    renderizarHeader({
+      admin: true,
+      nomeUsuario: contexto.perfil.nome || 'Administrador',
+      caminhoLogin: '../index.html'
+    });
+    document.getElementById('admin-conteudo').hidden = false;
+
+    registrarEventos();
+    await carregarVisaoGeral();
   } catch (err) {
-    mostrarAlerta('alerta-admin', `Erro ao listar alunos: ${tratarErro(err)}`);
+    const msg = traduzirErroSupabase(err, 'Erro ao carregar painel administrativo.');
+    mostrarAlerta('alerta-admin', msg);
+    const erroEl = document.getElementById('admin-erro');
+    if (erroEl) {
+      erroEl.hidden = false;
+      renderizarEstadoErro(erroEl, msg, { aoTentar: () => window.location.reload() });
+    }
+  }
+}
+
+function mostrarSecao(id) {
+  if (!contexto) return;
+  if (secaoAtiva === id) {
+    document.getElementById(`secao-${id}`).hidden = true;
+    const card = document.getElementById(`card-${id}`);
+    card?.classList.remove('ativo');
+    card?.setAttribute('aria-expanded', 'false');
+    secaoAtiva = null;
+    return;
+  }
+
+  for (const s of SECOES) {
+    document.getElementById(`secao-${s}`).hidden = true;
+    const card = document.getElementById(`card-${s}`);
+    card?.classList.remove('ativo');
+    card?.setAttribute('aria-expanded', 'false');
+  }
+
+  const secao = document.getElementById(`secao-${id}`);
+  const cardAtivo = document.getElementById(`card-${id}`);
+  secao.hidden = false;
+  cardAtivo?.classList.add('ativo');
+  cardAtivo?.setAttribute('aria-expanded', 'true');
+  secao.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  secaoAtiva = id;
+
+  if (id === 'alunos' || id === 'cursos' || id === 'concluidos') {
+    carregarListaPaginada(id, 1);
+  } else if (id === 'pendentes') {
+    carregarListaCatalogoAdmin({ pendentes: true });
+  } else if (id === 'catalogo') {
+    carregarListaCatalogoAdmin({ pendentes: false });
+  }
+}
+
+async function carregarVisaoGeral() {
+  const { supabase } = contexto;
+
+  try {
+    const [alunosRes, cursosRes, concluidosRes, pendentesRes, catalogoRes] = await Promise.all([
+      supabase.from('perfis').select('id', { count: 'exact', head: true }).eq('role', 'aluno'),
+      supabase.from('cursos').select('id', { count: 'exact', head: true }),
+      supabase.from('assuntos').select('id', { count: 'exact', head: true }).eq('status', 'concluído'),
+      supabase.from('catalogo_cursos').select('id', { count: 'exact', head: true }).eq('aprovado', false),
+      supabase.from('catalogo_cursos').select('id', { count: 'exact', head: true }).eq('aprovado', true)
+    ]);
+
+    for (const res of [alunosRes, cursosRes, concluidosRes, pendentesRes, catalogoRes]) {
+      if (res.error) throw res.error;
+    }
+
+    document.getElementById('stat-alunos').textContent = alunosRes.count ?? 0;
+    document.getElementById('stat-cursos').textContent = cursosRes.count ?? 0;
+    document.getElementById('stat-concluidos').textContent = concluidosRes.count ?? 0;
+    document.getElementById('stat-pendentes').textContent = pendentesRes.count ?? 0;
+    document.getElementById('stat-catalogo').textContent = catalogoRes.count ?? 0;
+  } catch (err) {
+    mostrarAlerta('alerta-admin', `Erro ao carregar visão geral: ${traduzirErroSupabase(err)}`);
+  }
+}
+
+async function carregarListaPaginada(chave, pagina) {
+  const cfg = CONFIG_PAGINACAO[chave];
+  const estado = estadoPaginacao[chave];
+  if (!cfg || !estado) return;
+
+  const reqId = ++estado.reqId;
+  estado.pagina = pagina;
+
+  const corpo = document.getElementById(cfg.tabelaId);
+  corpo.innerHTML = `<tr><td colspan="${cfg.colSpan}" class="tabela-vazia"><div class="spinner"></div></td></tr>`;
+
+  try {
+    const { supabase } = contexto;
+    const inicio = (pagina - 1) * cfg.limite;
+    const fim = inicio + cfg.limite - 1;
+
+    const { data: dados, count, error } = await cfg.buscar(supabase, inicio, fim);
+    if (error) throw error;
+    if (reqId !== estado.reqId) return;
+
+    const lista = dados || [];
+    if (cfg.aoCarregar) cfg.aoCarregar(lista);
+
+    const total = count ?? 0;
+    estado.totalPaginas = Math.max(1, Math.ceil(total / cfg.limite));
+
+    document.getElementById(cfg.infoId).textContent =
+      `Página ${pagina} de ${estado.totalPaginas} · ${total} ${cfg.rotuloPlural}`;
+    document.getElementById(cfg.btnAnteriorId).disabled = pagina <= 1;
+    document.getElementById(cfg.btnProximoId).disabled = pagina >= estado.totalPaginas;
+
+    if (!lista.length) {
+      corpo.innerHTML = `<tr><td colspan="${cfg.colSpan}" class="tabela-vazia">${cfg.vazioMensagem}</td></tr>`;
+      return;
+    }
+
+    corpo.innerHTML = lista.map(cfg.renderizarLinha).join('');
+  } catch (err) {
+    if (reqId !== estado.reqId) return;
+    const msg = `${cfg.erroMensagem}: ${traduzirErroSupabase(err)}`;
+    mostrarAlerta('alerta-admin', msg);
+    renderizarEstadoErro(corpo, msg, {
+      colSpan: cfg.colSpan,
+      aoTentar: () => carregarListaPaginada(chave, pagina)
+    });
   }
 }
 
 async function verAluno(id) {
+  const token = ++reqAlunoDetalheToken;
   const detalhe = document.getElementById('aluno-detalhe');
-  detalhe.classList.add('visivel');
+  detalhe.hidden = false;
   detalhe.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   document.getElementById('det-nome').textContent = 'Carregando...';
@@ -179,8 +301,9 @@ async function verAluno(id) {
       .single();
 
     if (error) throw error;
+    if (token !== reqAlunoDetalheToken) return;
 
-    alunoDetalheId = { id: aluno.id, nome: aluno.nome };
+    alunoDetalhe = { id: aluno.id, nome: aluno.nome };
     document.getElementById('det-nome').textContent = aluno.nome;
     document.getElementById('det-campos').innerHTML = `
       <div class="aluno-detalhe__campo">E-mail: <span>${escaparHtml(aluno.email)}</span></div>
@@ -216,13 +339,18 @@ async function verAluno(id) {
             </div>`;
         }).join('');
   } catch (err) {
-    mostrarAlerta('alerta-admin', `Erro ao carregar aluno: ${tratarErro(err)}`);
+    if (token !== reqAlunoDetalheToken) return;
+    const msg = `Erro ao carregar aluno: ${traduzirErroSupabase(err)}`;
+    mostrarAlerta('alerta-admin', msg);
+    document.getElementById('det-nome').textContent = 'Erro ao carregar';
+    document.getElementById('det-cursos').innerHTML = `<p class="estado-vazio-inline">${escaparHtml(msg)}</p>`;
   }
 }
 
 function fecharDetalhe() {
-  document.getElementById('aluno-detalhe').classList.remove('visivel');
-  alunoDetalheId = null;
+  reqAlunoDetalheToken++;
+  document.getElementById('aluno-detalhe').hidden = true;
+  alunoDetalhe = null;
 }
 
 async function removerAluno(id, nomeFallback) {
@@ -242,171 +370,107 @@ async function removerAluno(id, nomeFallback) {
     await chamarApiAdmin(`/api/admin/alunos/${id}`, 'DELETE');
     fecharDetalhe();
     mostrarAlerta('alerta-admin', `Aluno "${nome}" removido com sucesso.`, 'sucesso');
-    await Promise.all([carregarAlunos(paginaAlunos), carregarDashboard()]);
+
+    const paginaAtual = estadoPaginacao.alunos.pagina;
+    const proximaPagina = alunosPagina.length <= 1 && paginaAtual > 1 ? paginaAtual - 1 : paginaAtual;
+    await Promise.all([carregarListaPaginada('alunos', proximaPagina), carregarVisaoGeral()]);
   } catch (err) {
-    mostrarAlerta('alerta-admin', `Erro ao remover aluno: ${tratarErro(err)}`);
+    mostrarAlerta('alerta-admin', `Erro ao remover aluno: ${traduzirErroSupabase(err)}`);
   }
 }
 
-async function carregarTodosCursos(pagina) {
-  paginaCursos = pagina;
-  const corpo = document.getElementById('tabela-cursos');
-  corpo.innerHTML = '<tr><td colspan="4" class="tabela-vazia"><div class="spinner"></div></td></tr>';
+function renderizarCardCatalogoAdmin(curso, { pendente }) {
+  const idSeguro = escaparHtml(curso.id);
+  const materiasTexto = (curso.materias || [])
+    .map(m => `${escaparHtml(m.nome)} (${(m.assuntos || []).length} assuntos)`)
+    .join(' · ');
 
-  try {
-    const { supabase } = contexto;
-    const inicio = (pagina - 1) * LIMITE_CURSOS;
-    const fim = inicio + LIMITE_CURSOS - 1;
+  const seloOrigem = curso.origem === 'comunidade' ? 'Comunidade' : 'Sistema';
+  const acoesHtml = pendente
+    ? `
+      <button type="button" class="btn btn-primario btn-sm" data-aprovar-curso="${idSeguro}">Aprovar</button>
+      <button type="button" class="btn btn-perigo btn-sm" data-rejeitar-curso="${idSeguro}">Rejeitar</button>
+    `
+    : `
+      <button type="button" class="btn btn-secundario btn-sm" data-editar-catalogo="${idSeguro}">Editar</button>
+      <button type="button" class="btn btn-perigo btn-sm" data-excluir-catalogo="${idSeguro}">Excluir</button>
+    `;
 
-    const { data: cursos, count, error } = await supabase
-      .from('cursos')
-      .select('id, nome, status, aluno:perfis(nome, email), materias(assuntos(status))', { count: 'exact' })
-      .order('criado_em', { ascending: false })
-      .range(inicio, fim);
+  return `
+    <article class="catalogo-admin-card ${pendente ? 'catalogo-admin-card--pendente' : ''}" id="${pendente ? 'pend' : 'cat'}-${idSeguro}">
+      <div class="catalogo-admin-card__info">
+        <div class="catalogo-admin-card__nome">${escaparHtml(curso.nome)}</div>
+        <div class="catalogo-admin-card__meta">
+          ${escaparHtml(seloOrigem)} · ${escaparHtml(curso.categoria)}${curso.instituicao_padrao ? ` · ${escaparHtml(curso.instituicao_padrao)}` : ''}
+        </div>
+        <div class="catalogo-admin-card__materias">
+          Matérias: ${materiasTexto || 'Nenhuma matéria informada'}
+        </div>
+      </div>
+      <div class="acoes-linha">${acoesHtml}</div>
+    </article>`;
+}
 
-    if (error) throw error;
-
-    const lista = cursos || [];
-    const total = count ?? 0;
-    totalPaginasCursos = Math.max(1, Math.ceil(total / LIMITE_CURSOS));
-
-    document.getElementById('pag-cursos-info').textContent =
-      `Página ${pagina} de ${totalPaginasCursos} · ${total} cursos`;
-    document.getElementById('btn-cursos-anterior').disabled = pagina <= 1;
-    document.getElementById('btn-cursos-proximo').disabled = pagina >= totalPaginasCursos;
-
-    if (!lista.length) {
-      corpo.innerHTML = '<tr><td colspan="4" class="tabela-vazia">Nenhum curso cadastrado.</td></tr>';
-      return;
-    }
-
-    corpo.innerHTML = lista.map(c => {
-      const pct = calcularProgresso(c);
-      return `
-        <tr>
-          <td class="celula-destaque">${escaparHtml(c.nome)}</td>
-          <td>
-            <div class="celula-destaque">${escaparHtml(c.aluno?.nome || '—')}</div>
-            <div class="celula-sub">${escaparHtml(c.aluno?.email || '')}</div>
-          </td>
-          <td>${badgeStatus(c.status)}</td>
-          <td>
-            <div class="progresso-mini">
-              <div class="progresso-mini__barra">
-                <div class="progresso-mini__fill" style="width:${pct}%"></div>
-              </div>
-              <span class="progresso-mini__pct">${pct}%</span>
-            </div>
-          </td>
-        </tr>`;
-    }).join('');
-  } catch (err) {
-    mostrarAlerta('alerta-admin', `Erro ao listar cursos: ${tratarErro(err)}`);
+function atualizarListaCatalogoVazia(listaId, mensagemVazia) {
+  const lista = document.getElementById(listaId);
+  if (lista && !lista.querySelector('.catalogo-admin-card')) {
+    lista.innerHTML = `<div class="estado-vazio"><p>${escaparHtml(mensagemVazia)}</p></div>`;
   }
 }
 
-async function carregarConcluidos(pagina) {
-  paginaConcluidos = pagina;
-  const corpo = document.getElementById('tabela-concluidos');
-  corpo.innerHTML = '<tr><td colspan="5" class="tabela-vazia"><div class="spinner"></div></td></tr>';
+async function carregarListaCatalogoAdmin({ pendentes }) {
+  const token = ++reqCatalogoToken;
+  const listaId = pendentes ? 'lista-pendentes' : 'lista-catalogo-aprovados';
+  const mensagemVazia = pendentes
+    ? 'Nenhum curso aguardando aprovação.'
+    : 'Nenhum curso publicado no catálogo ainda.';
 
-  try {
-    const { supabase } = contexto;
-    const inicio = (pagina - 1) * LIMITE_CONCLUIDOS;
-    const fim = inicio + LIMITE_CONCLUIDOS - 1;
-
-    const { data: lista, count, error } = await supabase
-      .from('assuntos')
-      .select('id, titulo, prioridade, materia:materias(nome, curso:cursos(nome, aluno:perfis(nome, email)))', { count: 'exact' })
-      .eq('status', 'concluído')
-      .order('criado_em', { ascending: false })
-      .range(inicio, fim);
-
-    if (error) throw error;
-
-    const itens = lista || [];
-    const total = count ?? 0;
-    totalPaginasConcluidos = Math.max(1, Math.ceil(total / LIMITE_CONCLUIDOS));
-
-    document.getElementById('pag-concluidos-info').textContent =
-      `Página ${pagina} de ${totalPaginasConcluidos} · ${total} assuntos`;
-    document.getElementById('btn-concluidos-anterior').disabled = pagina <= 1;
-    document.getElementById('btn-concluidos-proximo').disabled = pagina >= totalPaginasConcluidos;
-
-    if (!itens.length) {
-      corpo.innerHTML = '<tr><td colspan="5" class="tabela-vazia">Nenhum assunto concluído ainda.</td></tr>';
-      return;
-    }
-
-    corpo.innerHTML = itens.map(a => `
-      <tr>
-        <td class="celula-destaque">${escaparHtml(a.titulo)}</td>
-        <td class="celula-secundaria">${escaparHtml(a.materia?.nome || '—')}</td>
-        <td class="celula-secundaria">${escaparHtml(a.materia?.curso?.nome || '—')}</td>
-        <td>
-          <div class="celula-destaque">${escaparHtml(a.materia?.curso?.aluno?.nome || '—')}</div>
-          <div class="celula-sub">${escaparHtml(a.materia?.curso?.aluno?.email || '')}</div>
-        </td>
-        <td>${badgePrioridade(a.prioridade)}</td>
-      </tr>`).join('');
-  } catch (err) {
-    mostrarAlerta('alerta-admin', `Erro ao listar assuntos: ${tratarErro(err)}`);
-  }
-}
-
-function renderizarPendentesVazio(lista) {
-  lista.innerHTML = '<div class="comunidade-vazio">Nenhum curso aguardando aprovação.</div>';
-}
-
-async function carregarPendentes() {
-  const lista = document.getElementById('lista-pendentes');
+  const lista = document.getElementById(listaId);
   lista.innerHTML = '<div class="carregando"><div class="spinner"></div> Carregando...</div>';
 
   try {
     const { supabase } = contexto;
-    const { data: pendentes, error } = await supabase
+    const query = supabase
       .from('catalogo_cursos')
-      .select('id, nome, categoria, instituicao_padrao, materias, criado_em')
-      .eq('aprovado', false)
-      .order('criado_em', { ascending: true });
+      .select('id, nome, categoria, instituicao_padrao, origem, materias, criado_em')
+      .eq('aprovado', !pendentes);
 
+    if (pendentes) {
+      query.order('criado_em', { ascending: true });
+    } else {
+      query.order('origem', { ascending: false }).order('nome', { ascending: true });
+    }
+
+    const { data, error } = await query;
     if (error) throw error;
+    if (token !== reqCatalogoToken) return;
 
-    if (!pendentes?.length) {
-      renderizarPendentesVazio(lista);
+    const itens = data || [];
+    if (!pendentes) {
+      catalogoPublicados = itens;
+    }
+
+    if (!itens.length) {
+      lista.innerHTML = `<div class="estado-vazio"><p>${mensagemVazia}</p></div>`;
       return;
     }
 
-    lista.innerHTML = pendentes.map(c => {
-      const idSeguro = escaparHtml(c.id);
-      const materiasTexto = (c.materias || [])
-        .map(m => `${escaparHtml(m.nome)} (${(m.assuntos || []).length} assuntos)`)
-        .join(' · ');
-
-      return `
-        <article class="pendente-card" id="pend-${idSeguro}">
-          <div class="pendente-card__info">
-            <div class="pendente-card__nome">${escaparHtml(c.nome)}</div>
-            <div class="pendente-card__meta">
-              ${escaparHtml(c.categoria)}${c.instituicao_padrao ? ` · ${escaparHtml(c.instituicao_padrao)}` : ''}
-            </div>
-            <div class="pendente-card__materias">
-              Matérias: ${materiasTexto || 'Nenhuma matéria informada'}
-            </div>
-          </div>
-          <div class="acoes-linha">
-            <button type="button" class="btn btn-primario btn-sm" data-aprovar-curso="${idSeguro}">
-              Aprovar
-            </button>
-            <button type="button" class="btn btn-perigo btn-sm" data-rejeitar-curso="${idSeguro}">
-              Rejeitar
-            </button>
-          </div>
-        </article>`;
-    }).join('');
+    lista.innerHTML = itens.map(c => renderizarCardCatalogoAdmin(c, { pendente: pendentes })).join('');
   } catch (err) {
-    mostrarAlerta('alerta-admin', `Erro ao carregar pendentes: ${tratarErro(err)}`);
+    if (token !== reqCatalogoToken) return;
+    const msg = `Erro ao carregar catálogo: ${traduzirErroSupabase(err)}`;
+    mostrarAlerta('alerta-admin', msg);
+    renderizarEstadoErro(lista, msg, {
+      aoTentar: () => carregarListaCatalogoAdmin({ pendentes })
+    });
   }
+}
+
+async function concluirModeracaoPendente(id, mensagem) {
+  document.getElementById(`pend-${id}`)?.remove();
+  atualizarListaCatalogoVazia('lista-pendentes', 'Nenhum curso aguardando aprovação.');
+  mostrarAlerta('alerta-admin', mensagem, 'sucesso');
+  await carregarVisaoGeral();
 }
 
 async function aprovarCurso(id, botao) {
@@ -420,16 +484,9 @@ async function aprovarCurso(id, botao) {
 
       if (error) throw error;
 
-      document.getElementById(`pend-${id}`)?.remove();
-      const lista = document.getElementById('lista-pendentes');
-      if (lista && !lista.querySelector('.pendente-card')) {
-        renderizarPendentesVazio(lista);
-      }
-
-      mostrarAlerta('alerta-admin', 'Curso aprovado e publicado no catálogo!', 'sucesso');
-      await carregarDashboard();
+      await concluirModeracaoPendente(id, 'Curso aprovado e publicado no catálogo!');
     } catch (err) {
-      mostrarAlerta('alerta-admin', `Erro ao aprovar curso: ${tratarErro(err)}`);
+      mostrarAlerta('alerta-admin', `Erro ao aprovar curso: ${traduzirErroSupabase(err)}`);
     }
   });
 }
@@ -453,47 +510,203 @@ async function rejeitarCurso(id, botao) {
 
       if (error) throw error;
 
-      document.getElementById(`pend-${id}`)?.remove();
-      const lista = document.getElementById('lista-pendentes');
-      if (lista && !lista.querySelector('.pendente-card')) {
-        renderizarPendentesVazio(lista);
-      }
-
-      mostrarAlerta('alerta-admin', 'Envio rejeitado e removido.', 'sucesso');
-      await carregarDashboard();
+      await concluirModeracaoPendente(id, 'Envio rejeitado e removido.');
     } catch (err) {
-      mostrarAlerta('alerta-admin', `Erro ao rejeitar curso: ${tratarErro(err)}`);
+      mostrarAlerta('alerta-admin', `Erro ao rejeitar curso: ${traduzirErroSupabase(err)}`);
+    }
+  });
+}
+
+function criarBlocoEditorMateria({ nome = '', assuntos = [] } = {}) {
+  const bloco = document.createElement('div');
+  bloco.className = 'editor-materia-bloco';
+  bloco.innerHTML = `
+    <div class="editor-materia-bloco__topo">
+      <input type="text" class="editor-materia-nome" aria-label="Nome da matéria" placeholder="Nome da matéria *" maxlength="200" value="${escaparHtml(nome)}" />
+      <button type="button" class="btn btn-perigo btn-sm" data-remover-bloco-materia>Remover</button>
+    </div>
+    <textarea class="editor-materia-assuntos" rows="3" aria-label="Assuntos da matéria (um por linha)" placeholder="Assuntos (um por linha)">${escaparHtml((assuntos || []).join('\n'))}</textarea>
+  `;
+  return bloco;
+}
+
+function abrirEditarCatalogo(id) {
+  const curso = catalogoPublicados.find(c => c.id === id);
+  if (!curso) return;
+
+  catalogoEditandoId = id;
+  limparAlerta('alerta-edit-cat');
+
+  document.getElementById('cat-edit-nome').value = curso.nome || '';
+  document.getElementById('cat-edit-categoria').value = curso.categoria || 'Técnico';
+  document.getElementById('cat-edit-inst').value = curso.instituicao_padrao || '';
+  document.getElementById('cat-edit-origem').value = curso.origem || 'sistema';
+
+  const container = document.getElementById('cat-editor-materias');
+  container.innerHTML = '';
+
+  const materias = Array.isArray(curso.materias) && curso.materias.length
+    ? curso.materias
+    : [{ nome: '', assuntos: [] }];
+
+  for (const materia of materias) {
+    container.appendChild(criarBlocoEditorMateria(materia));
+  }
+
+  abrirModal('modal-editar-catalogo');
+}
+
+function lerMateriasDoEditor() {
+  const blocos = [...document.querySelectorAll('#cat-editor-materias .editor-materia-bloco')];
+  const materias = [];
+
+  for (const bloco of blocos) {
+    const nome = bloco.querySelector('.editor-materia-nome')?.value.trim() || '';
+    const textoAssuntos = bloco.querySelector('.editor-materia-assuntos')?.value || '';
+    const assuntos = textoAssuntos
+      .split(/\r?\n/)
+      .map(linha => linha.trim())
+      .filter(Boolean);
+
+    if (!nome && !assuntos.length) {
+      continue;
+    }
+
+    if (!nome) {
+      return { erro: 'Informe o nome de todas as matérias que possuem assuntos.' };
+    }
+
+    if (nome.length > 200) {
+      return { erro: 'O nome de cada matéria deve ter no máximo 200 caracteres.' };
+    }
+
+    if (assuntos.length > 100) {
+      return { erro: `A matéria "${nome}" excede o limite de 100 assuntos.` };
+    }
+
+    if (assuntos.some(a => a.length > 200)) {
+      return { erro: 'Cada assunto deve ter no máximo 200 caracteres.' };
+    }
+
+    materias.push({ nome, assuntos });
+  }
+
+  if (!materias.length) {
+    return { erro: 'Adicione pelo menos uma matéria ao curso.' };
+  }
+
+  if (materias.length > 50) {
+    return { erro: 'Um curso pode ter no máximo 50 matérias.' };
+  }
+
+  return { materias };
+}
+
+async function salvarEdicaoCatalogo(event) {
+  event.preventDefault();
+  limparAlerta('alerta-edit-cat');
+  if (!catalogoEditandoId) return;
+
+  const nome = document.getElementById('cat-edit-nome').value.trim();
+  const categoria = document.getElementById('cat-edit-categoria').value.trim();
+  const instituicao = document.getElementById('cat-edit-inst').value.trim();
+  const origem = document.getElementById('cat-edit-origem').value;
+
+  if (!nome) {
+    mostrarAlerta('alerta-edit-cat', 'O nome do curso é obrigatório.');
+    return;
+  }
+
+  if (!categoria) {
+    mostrarAlerta('alerta-edit-cat', 'A categoria é obrigatória.');
+    return;
+  }
+
+  const resultadoMaterias = lerMateriasDoEditor();
+  if (resultadoMaterias.erro) {
+    mostrarAlerta('alerta-edit-cat', resultadoMaterias.erro);
+    return;
+  }
+
+  const botao = event.submitter || document.getElementById('btn-salvar-catalogo');
+  await comCarregamento(botao, 'Salvando...', async () => {
+    try {
+      const { supabase } = contexto;
+      const { error } = await supabase
+        .from('catalogo_cursos')
+        .update({
+          nome,
+          categoria,
+          instituicao_padrao: instituicao || null,
+          origem,
+          materias: resultadoMaterias.materias
+        })
+        .eq('id', catalogoEditandoId);
+
+      if (error) throw error;
+
+      fecharModal('modal-editar-catalogo');
+      mostrarAlerta('alerta-admin', 'Curso do catálogo atualizado com sucesso.', 'sucesso');
+      await Promise.all([
+        carregarListaCatalogoAdmin({ pendentes: false }),
+        carregarVisaoGeral()
+      ]);
+    } catch (err) {
+      mostrarAlerta('alerta-edit-cat', traduzirErroSupabase(err, 'Erro ao atualizar curso do catálogo.'));
+    }
+  });
+}
+
+async function excluirCatalogoPublicado(id, botao) {
+  const curso = catalogoPublicados.find(c => c.id === id);
+  const nome = curso ? curso.nome : 'este curso';
+
+  const confirmado = await confirmarAcao({
+    titulo: 'Excluir do catálogo',
+    mensagem: `Deseja excluir "${nome}" do catálogo publicado?`,
+    descricao: 'Os alunos que já adicionaram este curso não perderão seus dados.',
+    textoConfirmar: 'Excluir'
+  });
+
+  if (!confirmado) return;
+
+  await comCarregamento(botao, 'Excluindo...', async () => {
+    try {
+      const { supabase } = contexto;
+      const { error } = await supabase
+        .from('catalogo_cursos')
+        .delete()
+        .eq('id', id);
+
+      if (error) throw error;
+
+      catalogoPublicados = catalogoPublicados.filter(c => c.id !== id);
+      document.getElementById(`cat-${id}`)?.remove();
+      atualizarListaCatalogoVazia('lista-catalogo-aprovados', 'Nenhum curso publicado no catálogo ainda.');
+
+      mostrarAlerta('alerta-admin', `Curso "${nome}" excluído do catálogo.`, 'sucesso');
+      await carregarVisaoGeral();
+    } catch (err) {
+      mostrarAlerta('alerta-admin', `Erro ao excluir curso: ${traduzirErroSupabase(err)}`);
     }
   });
 }
 
 function registrarEventos() {
-  document.getElementById('btn-logout-admin')?.addEventListener('click', () => logout('../index.html'));
-
   document.querySelectorAll('[data-secao]').forEach(card => {
     card.addEventListener('click', () => mostrarSecao(card.dataset.secao));
   });
 
-  document.getElementById('btn-anterior')?.addEventListener('click', () => {
-    if (paginaAlunos > 1) carregarAlunos(paginaAlunos - 1);
-  });
-  document.getElementById('btn-proximo')?.addEventListener('click', () => {
-    if (paginaAlunos < totalPaginasAlunos) carregarAlunos(paginaAlunos + 1);
-  });
-
-  document.getElementById('btn-cursos-anterior')?.addEventListener('click', () => {
-    if (paginaCursos > 1) carregarTodosCursos(paginaCursos - 1);
-  });
-  document.getElementById('btn-cursos-proximo')?.addEventListener('click', () => {
-    if (paginaCursos < totalPaginasCursos) carregarTodosCursos(paginaCursos + 1);
-  });
-
-  document.getElementById('btn-concluidos-anterior')?.addEventListener('click', () => {
-    if (paginaConcluidos > 1) carregarConcluidos(paginaConcluidos - 1);
-  });
-  document.getElementById('btn-concluidos-proximo')?.addEventListener('click', () => {
-    if (paginaConcluidos < totalPaginasConcluidos) carregarConcluidos(paginaConcluidos + 1);
-  });
+  for (const [chave, cfg] of Object.entries(CONFIG_PAGINACAO)) {
+    document.getElementById(cfg.btnAnteriorId)?.addEventListener('click', () => {
+      const pagina = estadoPaginacao[chave].pagina;
+      if (pagina > 1) carregarListaPaginada(chave, pagina - 1);
+    });
+    document.getElementById(cfg.btnProximoId)?.addEventListener('click', () => {
+      const { pagina, totalPaginas } = estadoPaginacao[chave];
+      if (pagina < totalPaginas) carregarListaPaginada(chave, pagina + 1);
+    });
+  }
 
   document.getElementById('tabela-body')?.addEventListener('click', event => {
     const btnVer = event.target.closest('[data-ver-aluno]');
@@ -509,7 +722,7 @@ function registrarEventos() {
   });
 
   document.getElementById('btn-remover-aluno-detalhe')?.addEventListener('click', () => {
-    if (alunoDetalheId) removerAluno(alunoDetalheId.id, alunoDetalheId.nome);
+    if (alunoDetalhe) removerAluno(alunoDetalhe.id, alunoDetalhe.nome);
   });
 
   document.getElementById('btn-fechar-detalhe')?.addEventListener('click', fecharDetalhe);
@@ -526,6 +739,35 @@ function registrarEventos() {
       rejeitarCurso(btnRejeitar.dataset.rejeitarCurso, btnRejeitar);
     }
   });
+
+  document.getElementById('lista-catalogo-aprovados')?.addEventListener('click', event => {
+    const btnEditar = event.target.closest('[data-editar-catalogo]');
+    if (btnEditar) {
+      abrirEditarCatalogo(btnEditar.dataset.editarCatalogo);
+      return;
+    }
+
+    const btnExcluir = event.target.closest('[data-excluir-catalogo]');
+    if (btnExcluir) {
+      excluirCatalogoPublicado(btnExcluir.dataset.excluirCatalogo, btnExcluir);
+    }
+  });
+
+  document.getElementById('btn-cat-add-materia')?.addEventListener('click', () => {
+    const container = document.getElementById('cat-editor-materias');
+    const bloco = criarBlocoEditorMateria();
+    container.appendChild(bloco);
+    bloco.querySelector('.editor-materia-nome')?.focus();
+  });
+
+  document.getElementById('cat-editor-materias')?.addEventListener('click', event => {
+    const btnRemover = event.target.closest('[data-remover-bloco-materia]');
+    if (btnRemover) {
+      btnRemover.closest('.editor-materia-bloco')?.remove();
+    }
+  });
+
+  document.getElementById('form-editar-catalogo')?.addEventListener('submit', salvarEdicaoCatalogo);
 }
 
 iniciarAdmin();
