@@ -1,6 +1,6 @@
 # Hub de Estudos
 
-Plataforma web para organização de estudos por **cursos**, **matérias** e **assuntos**, com acompanhamento de progresso percentual, catálogo de cursos pré-definidos e da comunidade, exportação de relatório em texto e painel administrativo.
+Plataforma web para organização de estudos por **cursos**, **matérias** e **assuntos**, com acompanhamento automático de progresso, catálogo de cursos pré-definidos e da comunidade, exportação de relatório em texto e painel administrativo.
 
 ## Estrutura do Projeto
 
@@ -8,6 +8,9 @@ Plataforma web para organização de estudos por **cursos**, **matérias** e **a
 hub-estudos/
 ├── .gitignore
 ├── README.md
+├── supabase/
+│   ├── schema.sql
+│   └── seed.sql
 ├── backend/
 │   ├── .env.example
 │   ├── package.json
@@ -15,61 +18,72 @@ hub-estudos/
 │   ├── seed.js
 │   ├── server.js
 │   ├── config/
-│   │   └── db.js
+│   │   └── supabase.js
 │   ├── controllers/
-│   │   ├── adminController.js
-│   │   ├── alunoController.js
-│   │   ├── authController.js
-│   │   └── catalogoController.js
+│   │   └── adminController.js
 │   ├── middleware/
-│   │   ├── auth.js
-│   │   └── rateLimiter.js
-│   ├── models/
-│   │   ├── Aluno.js
-│   │   └── Catalogo.js
+│   │   └── auth.js
 │   └── routes/
-│       ├── adminRoutes.js
-│       ├── alunoRoutes.js
-│       ├── authRoutes.js
-│       └── catalogoRoutes.js
-└── frontend/
-    ├── index.html
-    ├── dashboard.html
-    ├── catalogo.html
-    ├── curso.html
-    ├── admin/
-    │   └── index.html
-    ├── css/
-    │   ├── style.css
-    │   ├── auth.css
-    │   ├── dashboard.css
-    │   ├── catalogo.css
-    │   ├── curso.css
-    │   └── admin.css
-    └── js/
-        ├── api.js
-        ├── auth.js
-        ├── header.js
-        ├── dashboard.js
-        ├── catalogo.js
-        ├── curso.js
-        └── admin.js
+│       └── adminRoutes.js
+├── frontend/
+│   ├── favicon.svg
+│   ├── index.html
+│   ├── dashboard.html
+│   ├── catalogo.html
+│   ├── curso.html
+│   ├── admin/
+│   │   └── index.html
+│   ├── css/
+│   │   ├── style.css
+│   │   ├── auth.css
+│   │   ├── dashboard.css
+│   │   ├── catalogo.css
+│   │   ├── curso.css
+│   │   └── admin.css
+│   └── js/
+│       ├── config.js
+│       ├── utils.js
+│       ├── api.js
+│       ├── auth.js
+│       ├── header.js
+│       ├── dashboard.js
+│       ├── catalogo.js
+│       ├── curso.js
+│       └── admin.js
+└── tests/
+    ├── utils.test.js
+    └── backend.test.js
 ```
 
 ## Tecnologias
 
-- **Frontend:** HTML5, CSS3 modularizado e JavaScript puro (`fetch` API)
-- **Backend:** Node.js (`>=22`), Express 5, Mongoose, JWT (`jsonwebtoken`), `bcryptjs`, `express-rate-limit`
-- **Banco de Dados:** MongoDB (via `MONGO_URI`)
+- **Frontend:** HTML semântico, CSS modularizado e JavaScript puro (ES modules) integrado ao **Supabase** (`@supabase/supabase-js`)
+- **Banco de Dados e Autenticação:** Supabase (PostgreSQL, Supabase Auth e Row-Level Security — RLS)
+- **Backend Administrativo:** Node.js (`>=22`) e Express 5 para ações privilegiadas com `SUPABASE_SERVICE_ROLE_KEY` (remoção de conta no Auth e seed de administrador)
 
 ## Como Executar Localmente
 
 ### Pré-requisitos
 
 - Node.js 22 ou superior
-- Instância MongoDB local ou MongoDB Atlas
+- Projeto configurado no [Supabase](https://supabase.com)
 
-### 1. Configurar o Backend
+### 1. Configurar o Supabase
+
+1. No **SQL Editor** do seu projeto Supabase, execute primeiro [supabase/schema.sql](supabase/schema.sql) para criar as tabelas, índices, triggers de criação de perfil/status e políticas RLS.
+2. Em seguida, execute [supabase/seed.sql](supabase/seed.sql) (opcional caso use `npm run seed` no backend, que também popula os 4 cursos iniciais).
+
+### 2. Configurar o Frontend
+
+Edite [frontend/js/config.js](frontend/js/config.js) com as chaves públicas do seu projeto Supabase:
+
+- `SUPABASE_URL`: URL do projeto Supabase
+- `SUPABASE_ANON_KEY`: chave pública `anon` (nunca coloque `service_role` no frontend)
+- `ADMIN_API_URL`: URL do backend administrativo (padrão local: `http://localhost:3000`)
+
+Sirva a pasta `frontend/` com um servidor estático local (por exemplo, Live Server na porta `5500` ou `npx serve frontend`).
+
+### 3. Configurar o Backend Administrativo (opcional para exclusão de alunos e seed)
 
 ```bash
 cd backend
@@ -77,61 +91,35 @@ npm install
 cp .env.example .env
 ```
 
-Preencha as variáveis no arquivo `backend/.env`:
+Preencha as variáveis em `backend/.env`:
 
 | Variável | Obrigatória | Descrição |
 |---|---|---|
-| `MONGO_URI` | Sim | String de conexão com o MongoDB |
-| `JWT_SECRET` | Sim | Segredo usado para assinar tokens JWT |
+| `SUPABASE_URL` | Sim | URL do projeto Supabase |
+| `SUPABASE_SERVICE_ROLE_KEY` | Sim | Chave privada `service_role` (somente backend) |
 | `PORT` | Não | Porta da API (padrão: `3000`) |
-| `CORS_ORIGINS` | Não | Lista separada por vírgulas de origens permitidas |
+| `CORS_ORIGINS` | Não | Origens permitidas separadas por vírgula |
 | `ADMIN_SEED_EMAIL` | Não | E-mail do administrador inicial criado pelo seed |
-| `ADMIN_SEED_PASSWORD` | Para seed | Senha inicial do administrador no seed |
+| `ADMIN_SEED_PASSWORD` | Para seed | Senha inicial do administrador no seed (mín. 6 caracteres) |
 
-Para popular o catálogo inicial (4 cursos pré-definidos) e criar o administrador:
+Para criar o administrador inicial e popular os cursos pré-definidos:
 
 ```bash
 npm run seed
 ```
 
-Para iniciar a API:
+Para iniciar o servidor administrativo:
 
 ```bash
 npm start
 ```
 
-O servidor ficará disponível em `http://localhost:3000` (verificação em `GET /health`).
+Verificação de saúde disponível em `GET /health` e remoção segura de aluno em `DELETE /api/admin/alunos/:id` (exige Bearer token de administrador).
 
-### 2. Executar o Frontend
+## Verificação e Testes
 
-Sirva a pasta `frontend/` com um servidor estático local (por exemplo, Live Server na porta `5500` ou `npx serve frontend`). Quando acessado via `localhost` ou `127.0.0.1`, `frontend/js/api.js` aponta automaticamente para `http://localhost:3000`.
+Na raiz do projeto:
 
-## Endpoints Principais
-
-### Autenticação (`/api/auth`)
-- `POST /api/auth/register` — Cadastro de aluno (rate limit: 5 por hora)
-- `POST /api/auth/login` — Login e emissão de token JWT com validade de 7 dias (rate limit: 10 a cada 15 min)
-
-### Aluno (`/api/alunos`, requer Bearer token)
-- `GET /api/alunos/me` / `PUT /api/alunos/me` — Consultar e atualizar perfil (`linkedin`, `meta_horas_semana`, `bio`)
-- `POST /api/alunos/me/cursos` / `PUT /api/alunos/me/cursos/:cId` / `DELETE /api/alunos/me/cursos/:cId`
-- `POST /api/alunos/me/cursos/:cId/materias` / `PUT .../materias/:mId` / `DELETE .../materias/:mId`
-- `POST /api/alunos/me/cursos/:cId/materias/:mId/assuntos` / `PUT .../assuntos/:aId` / `DELETE .../assuntos/:aId`
-
-### Catálogo (`/api/catalogo`)
-- `GET /api/catalogo` — Lista cursos aprovados (aceita `?busca=` e `?categoria=`)
-- `POST /api/catalogo` — Envia curso personalizado para aprovação (autenticado)
-- `PUT /api/catalogo/:id/aprovar` — Aprova curso da comunidade (somente admin)
-
-### Administração (`/api/admin`, requer perfil `admin`)
-- `GET /api/admin/dashboard` — Totais de alunos, cursos, assuntos concluídos e pendentes
-- `GET /api/admin/alunos` — Lista paginada (`?page=&limit=`)
-- `GET /api/admin/alunos/:id` / `DELETE /api/admin/alunos/:id`
-- `GET /api/admin/pendentes` — Cursos da comunidade aguardando aprovação
-- `GET /api/admin/cursos` — Lista cursos de todos os alunos com progresso
-- `GET /api/admin/assuntos-concluidos` — Lista assuntos concluídos
-
-## Próximos Passos Planejados
-
-- Migrar camada de persistência e autenticação de MongoDB/Mongoose para Supabase.
-- Isolar completamente as funções e rotas administrativas remanescentes (ex.: aprovação de catálogo) do módulo de aluno.
+```bash
+node --test tests/*.test.js
+```
