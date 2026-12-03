@@ -1,7 +1,7 @@
 const Aluno = require('../models/Aluno');
 const Catalogo = require('../models/Catalogo');
 
-// GET /api/admin/alunos — listagem com paginação
+// GET /api/admin/alunos
 async function listarAlunos(req, res) {
   try {
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
@@ -23,7 +23,7 @@ async function listarAlunos(req, res) {
   }
 }
 
-// GET /api/admin/alunos/:id — dados completos de um aluno
+// GET /api/admin/alunos/:id
 async function verAluno(req, res) {
   try {
     if (!Aluno.isUuid(req.params.id)) {
@@ -56,7 +56,7 @@ async function deletarAluno(req, res) {
   }
 }
 
-// GET /api/admin/dashboard — totais do sistema
+// GET /api/admin/dashboard
 async function dashboard(req, res) {
   try {
     const [alunos, pendentes] = await Promise.all([
@@ -103,7 +103,7 @@ async function listarPendentes(req, res) {
   }
 }
 
-// GET /api/admin/cursos — todos os cursos de todos os alunos
+// GET /api/admin/cursos
 async function listarTodosCursos(req, res) {
   try {
     const alunos = await Aluno.listarTodosComCursos();
