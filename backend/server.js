@@ -1,7 +1,7 @@
 require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
-const conectarBanco = require("./config/db");
+const { conectarBanco } = require("./config/db");
 const authRoutes = require("./routes/authRoutes");
 const alunoRoutes = require("./routes/alunoRoutes");
 const catalogoRoutes = require("./routes/catalogoRoutes");
@@ -69,6 +69,6 @@ const PORT = process.env.PORT || 3000;
 
 conectarBanco().then(() => {
   app.listen(PORT, () => {
-    console.log(`🚀 Servidor rodando na porta ${PORT}`);
+    console.log(`Servidor rodando na porta ${PORT}`);
   });
 });

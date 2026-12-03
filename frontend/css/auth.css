@@ -6,7 +6,6 @@ body.auth-pagina {
   padding: 20px;
 }
 
-/* ─── Container principal ───────────────────────────────── */
 .auth-pagina .container {
   background-color: var(--cor-fundo-card);
   border: 1px solid var(--cor-borda);
@@ -21,7 +20,6 @@ body.auth-pagina {
   padding: 0;
 }
 
-/* ─── Formulários ───────────────────────────────────────── */
 .form-container {
   position: absolute;
   top: 0;
@@ -93,7 +91,6 @@ body.auth-pagina {
   text-align: center;
 }
 
-/* ─── Alerta de formulário ──────────────────────────────── */
 .form-alerta {
   width: 100%;
   padding: 9px 14px;
@@ -119,7 +116,6 @@ body.auth-pagina {
   color: var(--cor-primaria);
 }
 
-/* ─── Inputs ────────────────────────────────────────────── */
 .form-container input {
   background-color: var(--cor-fundo-input);
   border: 1px solid var(--cor-borda);
@@ -144,7 +140,6 @@ body.auth-pagina {
   opacity: 0.7;
 }
 
-/* ─── Botões do formulário ──────────────────────────────── */
 .btn-form {
   background-color: var(--cor-primaria);
   color: #001E2B;
@@ -173,7 +168,6 @@ body.auth-pagina {
   transform: none;
 }
 
-/* ─── Painel deslizante ─────────────────────────────────── */
 .toggle-container {
   position: absolute;
   top: 0;
@@ -236,7 +230,6 @@ body.auth-pagina {
   transform: translateX(200%);
 }
 
-/* ─── Conteúdo do painel deslizante ─────────────────────── */
 .toggle-logo {
   font-family: var(--fonte-display);
   font-size: 1rem;
@@ -288,7 +281,6 @@ body.auth-pagina {
   display: none;
 }
 
-/* ─── Responsivo ────────────────────────────────────────── */
 @media (max-width: 620px) {
   .auth-pagina .container {
     min-height: auto;

@@ -15,10 +15,9 @@
     <div class="pagina">
         <div class="container">
 
-            <!-- Boas-vindas -->
             <div class="boas-vindas">
                 <div class="boas-vindas__texto">
-                    <h2 id="nome-aluno">Olá! 👋</h2>
+                    <h2 id="nome-aluno">Olá!</h2>
                     <p id="subtitulo-bv">Carregando seus dados...</p>
                 </div>
                 <button class="btn btn-secundario" onclick="abrirModal('modal-perfil')">
@@ -26,7 +25,6 @@
                 </button>
             </div>
 
-            <!-- Cards de estatísticas -->
             <div id="cards-stats" class="cards-stats">
                 <div class="stat-card">
                     <span class="stat-card__numero" id="stat-em-andamento">—</span>
@@ -46,21 +44,17 @@
                 </div>
             </div>
 
-            <!-- Cursos -->
             <div class="secao-header">
                 <h3>Meus Cursos</h3>
                 <div class="controles-cursos">
-                    <!-- Busca rápida -->
                     <input class="busca-input" type="text" placeholder="Buscar curso..."
                         oninput="onBusca(this.value)" />
 
-                    <!-- Ordenação -->
                     <button class="btn-ordem ativo" data-ordem="nome" onclick="onOrdenacao('nome')">A-Z</button>
                     <button class="btn-ordem" data-ordem="progresso"
                         onclick="onOrdenacao('progresso')">Progresso</button>
                     <button class="btn-ordem" data-ordem="status" onclick="onOrdenacao('status')">Status</button>
 
-                    <!-- Ações -->
                     <button class="btn btn-ghost btn-sm" onclick="exportar()" title="Exportar progresso">
                         Exportar
                     </button>
@@ -80,7 +74,6 @@
         </div>
     </div>
 
-    <!-- ─── Modal: Editar Perfil ──────────────────────────── -->
     <div id="modal-perfil" class="modal-overlay">
         <div class="modal">
             <div class="modal__header">
@@ -107,7 +100,6 @@
         </div>
     </div>
 
-    <!-- ─── Modal: Curso Personalizado ───────────────────── -->
     <div id="modal-curso-personalizado" class="modal-overlay">
         <div class="modal">
             <div class="modal__header">

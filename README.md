@@ -27,11 +27,13 @@ hub-estudos/
 │   ├── models/
 │   │   ├── Aluno.js
 │   │   └── Catalogo.js
-│   └── routes/
-│       ├── adminRoutes.js
-│       ├── alunoRoutes.js
-│       ├── authRoutes.js
-│       └── catalogoRoutes.js
+│   ├── routes/
+│   │   ├── adminRoutes.js
+│   │   ├── alunoRoutes.js
+│   │   ├── authRoutes.js
+│   │   └── catalogoRoutes.js
+│   └── supabase/
+│       └── schema.sql
 └── frontend/
     ├── index.html
     ├── dashboard.html
@@ -59,15 +61,15 @@ hub-estudos/
 ## Tecnologias
 
 - **Frontend:** HTML5, CSS3 modularizado e JavaScript puro (`fetch` API)
-- **Backend:** Node.js (`>=22`), Express 5, Mongoose, JWT (`jsonwebtoken`), `bcryptjs`, `express-rate-limit`
-- **Banco de Dados:** MongoDB (via `MONGO_URI`)
+- **Backend:** Node.js (`>=22`), Express 5, `@supabase/supabase-js`, JWT (`jsonwebtoken`), `bcryptjs`, `express-rate-limit`
+- **Banco de Dados:** Supabase (PostgreSQL)
 
 ## Como Executar Localmente
 
 ### Pré-requisitos
 
 - Node.js 22 ou superior
-- Instância MongoDB local ou MongoDB Atlas
+- Projeto no Supabase com as tabelas criadas via `backend/supabase/schema.sql`
 
 ### 1. Configurar o Backend
 
@@ -81,7 +83,8 @@ Preencha as variáveis no arquivo `backend/.env`:
 
 | Variável | Obrigatória | Descrição |
 |---|---|---|
-| `MONGO_URI` | Sim | String de conexão com o MongoDB |
+| `SUPABASE_URL` | Sim | URL do projeto no Supabase |
+| `SUPABASE_SERVICE_ROLE_KEY` | Sim | Chave `service_role` do Supabase |
 | `JWT_SECRET` | Sim | Segredo usado para assinar tokens JWT |
 | `PORT` | Não | Porta da API (padrão: `3000`) |
 | `CORS_ORIGINS` | Não | Lista separada por vírgulas de origens permitidas |
@@ -133,5 +136,4 @@ Sirva a pasta `frontend/` com um servidor estático local (por exemplo, Live Ser
 
 ## Próximos Passos Planejados
 
-- Migrar camada de persistência e autenticação de MongoDB/Mongoose para Supabase.
 - Isolar completamente as funções e rotas administrativas remanescentes (ex.: aprovação de catálogo) do módulo de aluno.

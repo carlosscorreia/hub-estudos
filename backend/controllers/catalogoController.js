@@ -1,25 +1,11 @@
-const mongoose = require('mongoose');
+const Aluno = require('../models/Aluno');
 const Catalogo = require('../models/Catalogo');
-
-function escaparRegex(texto) {
-  return texto.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
 
 // GET /api/catalogo?busca&categoria
 async function listarCatalogo(req, res) {
   try {
     const { busca, categoria } = req.query;
-    const filtro = { aprovado: true };
-
-    if (typeof busca === 'string' && busca.trim()) {
-      filtro.nome = { $regex: escaparRegex(busca.trim()), $options: 'i' };
-    }
-
-    if (typeof categoria === 'string' && categoria.trim() && categoria !== 'Todos') {
-      filtro.categoria = categoria.trim();
-    }
-
-    const cursos = await Catalogo.find(filtro);
+    const cursos = await Catalogo.listarAprovados(busca, categoria);
     return res.json({ sucesso: true, dados: cursos });
   } catch (err) {
     return res.status(500).json({ erro: 'Erro ao listar catálogo' });
@@ -35,23 +21,25 @@ async function enviarCurso(req, res) {
       return res.status(400).json({ erro: 'Nome do curso é obrigatório' });
     }
 
-    const materiasSanitizadas = Array.isArray(materias)
-      ? materias
-          .filter(m => m && typeof m.nome === 'string' && m.nome.trim())
-          .map(m => ({
-            nome: m.nome.trim(),
-            assuntos: Array.isArray(m.assuntos)
-              ? m.assuntos.filter(a => typeof a === 'string' && a.trim()).map(a => a.trim())
-              : []
-          }))
-      : [];
+    const materiasSanitizadas = [];
+    if (Array.isArray(materias)) {
+      for (const m of materias) {
+        if (!m || typeof m.nome !== 'string' || !m.nome.trim()) continue;
+        const assuntos = Array.isArray(m.assuntos)
+          ? m.assuntos.filter(a => typeof a === 'string' && a.trim()).map(a => a.trim())
+          : [];
+        materiasSanitizadas.push({ nome: m.nome.trim(), assuntos });
+      }
+    }
 
-    const curso = await Catalogo.create({
+    const curso = await Catalogo.criar({
       nome: nome.trim(),
       categoria: typeof categoria === 'string' && categoria.trim() ? categoria.trim() : 'Técnico',
-      instituicao_padrao: typeof instituicao_padrao === 'string' ? instituicao_padrao.trim() : undefined,
+      instituicao_padrao: typeof instituicao_padrao === 'string' && instituicao_padrao.trim()
+        ? instituicao_padrao.trim()
+        : undefined,
       origem: 'comunidade',
-      criadoPor: req.aluno.id,
+      criadoPor: Aluno.isUuid(req.aluno.id) ? req.aluno.id : null,
       aprovado: false,
       materias: materiasSanitizadas
     });
@@ -69,16 +57,11 @@ async function enviarCurso(req, res) {
 // PUT /api/catalogo/:id/aprovar — somente admin
 async function aprovarCurso(req, res) {
   try {
-    if (!mongoose.isValidObjectId(req.params.id)) {
+    if (!Aluno.isUuid(req.params.id)) {
       return res.status(400).json({ erro: 'ID de curso inválido' });
     }
 
-    const curso = await Catalogo.findByIdAndUpdate(
-      req.params.id,
-      { $set: { aprovado: true } },
-      { new: true }
-    );
-
+    const curso = await Catalogo.aprovarPorId(req.params.id);
     if (!curso) return res.status(404).json({ erro: 'Curso não encontrado' });
 
     return res.json({ sucesso: true, mensagem: 'Curso aprovado com sucesso!', dados: curso });

@@ -34,7 +34,6 @@
   gap: 10px;
 }
 
-/* ─── Indicador de status ───────────────────────────────── */
 .status-dot {
   display: inline-block;
   width: 10px;
@@ -69,7 +68,6 @@
   }
 }
 
-/* ─── Matérias ──────────────────────────────────────────── */
 .materias-lista {
   display: flex;
   flex-direction: column;
@@ -136,7 +134,6 @@
   display: block;
 }
 
-/* ─── Assuntos ──────────────────────────────────────────── */
 .assuntos-lista {
   display: flex;
   flex-direction: column;

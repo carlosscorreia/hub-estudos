@@ -13,7 +13,7 @@ async function register(req, res) {
       return res.status(400).json({ erro: 'Nome, e-mail e senha são obrigatórios' });
     }
 
-    const nomeLimpo  = nome.trim();
+    const nomeLimpo = nome.trim();
     const emailLimpo = email.trim().toLowerCase();
 
     if (!nomeLimpo || !emailLimpo || !senha) {
@@ -22,6 +22,10 @@ async function register(req, res) {
 
     if (nomeLimpo.length < 2) {
       return res.status(400).json({ erro: 'Nome deve ter pelo menos 2 caracteres' });
+    }
+
+    if (nomeLimpo.length > 100) {
+      return res.status(400).json({ erro: 'Nome deve ter no máximo 100 caracteres' });
     }
 
     if (!REGEX_EMAIL.test(emailLimpo)) {
@@ -36,13 +40,13 @@ async function register(req, res) {
       return res.status(400).json({ erro: 'Senha muito longa' });
     }
 
-    const jaExiste = await Aluno.findOne({ email: emailLimpo });
+    const jaExiste = await Aluno.buscarPorEmail(emailLimpo);
     if (jaExiste) {
       return res.status(400).json({ erro: 'Este e-mail já está cadastrado' });
     }
 
     const senhaHash = await bcrypt.hash(senha, 10);
-    const aluno = await Aluno.create({
+    const aluno = await Aluno.criar({
       nome: nomeLimpo,
       email: emailLimpo,
       senha: senhaHash
@@ -50,9 +54,12 @@ async function register(req, res) {
 
     return res.status(201).json({
       sucesso: true,
-      dados: { mensagem: 'Cadastro realizado com sucesso', id: aluno._id }
+      dados: { mensagem: 'Cadastro realizado com sucesso', id: aluno.id }
     });
   } catch (err) {
+    if (err.code === '23505') {
+      return res.status(400).json({ erro: 'Este e-mail já está cadastrado' });
+    }
     console.error('Erro no register:', err.message);
     return res.status(500).json({ erro: 'Erro interno ao cadastrar' });
   }
@@ -72,16 +79,18 @@ async function login(req, res) {
       return res.status(401).json({ erro: 'E-mail ou senha incorretos' });
     }
 
-    const aluno = await Aluno.findOne({ email: emailLimpo }).select('+senha');
-    if (!aluno)
+    const aluno = await Aluno.buscarPorEmail(emailLimpo);
+    if (!aluno) {
       return res.status(401).json({ erro: 'E-mail ou senha incorretos' });
+    }
 
     const senhaCorreta = await bcrypt.compare(senha, aluno.senha);
-    if (!senhaCorreta)
+    if (!senhaCorreta) {
       return res.status(401).json({ erro: 'E-mail ou senha incorretos' });
+    }
 
     const token = jwt.sign(
-      { id: aluno._id, role: aluno.role },
+      { id: aluno.id, role: aluno.role },
       process.env.JWT_SECRET,
       { expiresIn: '7d' }
     );
@@ -90,7 +99,7 @@ async function login(req, res) {
       sucesso: true,
       token,
       aluno: {
-        id: aluno._id,
+        id: aluno.id,
         nome: aluno.nome,
         email: aluno.email,
         role: aluno.role

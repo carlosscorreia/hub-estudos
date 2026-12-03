@@ -1,9 +1,6 @@
 require('dotenv').config();
-const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
-const conectarBanco = require('./config/db');
-const Aluno = require('./models/Aluno');
-const Catalogo = require('./models/Catalogo');
+const { supabase, conectarBanco } = require('./config/db');
 
 const cursosSENAI = [
   {
@@ -60,7 +57,7 @@ async function seed() {
     process.exit(1);
   }
 
-  const adminEmail = process.env.ADMIN_SEED_EMAIL || 'admin@hubEstudos.com';
+  const adminEmail = (process.env.ADMIN_SEED_EMAIL || 'admin@hubEstudos.com').trim().toLowerCase();
   const adminSenha = process.env.ADMIN_SEED_PASSWORD;
   if (!adminSenha) {
     console.error('Defina ADMIN_SEED_PASSWORD no .env antes de executar o seed.');
@@ -70,27 +67,32 @@ async function seed() {
   try {
     await conectarBanco();
 
-    await Catalogo.deleteMany({ origem: 'sistema' });
-    await Aluno.deleteMany({ role: 'admin' });
+    const { error: errDelCat } = await supabase.from('catalogo').delete().eq('origem', 'sistema');
+    if (errDelCat) throw errDelCat;
+
+    const { error: errDelAdmin } = await supabase.from('alunos').delete().eq('role', 'admin');
+    if (errDelAdmin) throw errDelAdmin;
+
     console.log('Dados anteriores de sistema e admin removidos.');
 
-    await Catalogo.insertMany(cursosSENAI);
+    const { error: errCat } = await supabase.from('catalogo').insert(cursosSENAI);
+    if (errCat) throw errCat;
     console.log('4 cursos SENAI inseridos no catálogo.');
 
     const senhaHash = await bcrypt.hash(adminSenha, 10);
-    await Aluno.create({
+    const { error: errAdmin } = await supabase.from('alunos').insert({
       nome: 'Administrador',
       email: adminEmail,
       senha: senhaHash,
       role: 'admin'
     });
+    if (errAdmin) throw errAdmin;
+
     console.log(`Admin criado para o e-mail: ${adminEmail}`);
     console.log('Seed concluído com sucesso.');
   } catch (err) {
     console.error('Erro ao executar seed:', err.message);
     process.exitCode = 1;
-  } finally {
-    await mongoose.disconnect();
   }
 }
 

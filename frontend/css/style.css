@@ -1,7 +1,5 @@
-/* ─── Google Fonts ─────────────────────────────────────── */
 @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600;700&display=swap');
 
-/* ─── Variáveis ─────────────────────────────────────────── */
 :root {
   --cor-fundo: #001E2B;
   --cor-fundo-card: #0a2d3d;
@@ -24,7 +22,6 @@
   --trans: all 0.2s ease;
 }
 
-/* ─── Reset ─────────────────────────────────────────────── */
 *,
 *::before,
 *::after {
@@ -46,7 +43,6 @@ body {
   min-height: 100vh;
 }
 
-/* ─── Tipografia ─────────────────────────────────────────── */
 h1,
 h2,
 h3,
@@ -82,7 +78,6 @@ a:hover {
   opacity: 0.8;
 }
 
-/* ─── Layout ─────────────────────────────────────────────── */
 .container {
   max-width: 1100px;
   margin: 0 auto;
@@ -91,11 +86,9 @@ a:hover {
 
 .pagina {
   padding-top: 80px;
-  /* altura do header */
   min-height: 100vh;
 }
 
-/* ─── Header / Navbar ────────────────────────────────────── */
 .header {
   position: fixed;
   top: 0;
@@ -144,7 +137,6 @@ a:hover {
   margin-right: 8px;
 }
 
-/* ─── Botões ─────────────────────────────────────────────── */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -229,7 +221,6 @@ a:hover {
   transform: none;
 }
 
-/* ─── Inputs ─────────────────────────────────────────────── */
 .campo {
   margin-bottom: 16px;
 }
@@ -275,7 +266,6 @@ a:hover {
   background: var(--cor-fundo-card);
 }
 
-/* ─── Cards ──────────────────────────────────────────────── */
 .card {
   background: var(--cor-fundo-card);
   border: 1px solid var(--cor-borda);
@@ -308,7 +298,6 @@ a:hover {
   flex-shrink: 0;
 }
 
-/* ─── Badges de status ───────────────────────────────────── */
 .badge {
   display: inline-block;
   padding: 3px 10px;
@@ -349,7 +338,6 @@ a:hover {
   color: var(--cor-info);
 }
 
-/* ─── Barra de progresso ─────────────────────────────────── */
 .progresso {
   margin-top: 12px;
 }
@@ -376,7 +364,6 @@ a:hover {
   transition: width 0.5s ease;
 }
 
-/* ─── Modal ──────────────────────────────────────────────── */
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -445,7 +432,6 @@ a:hover {
   justify-content: flex-end;
 }
 
-/* ─── Alertas ────────────────────────────────────────────── */
 .alerta {
   padding: 11px 16px;
   border-radius: var(--radius);
@@ -476,7 +462,6 @@ a:hover {
   color: var(--cor-info);
 }
 
-/* ─── Loading spinner ────────────────────────────────────── */
 .spinner {
   width: 20px;
   height: 20px;
@@ -502,7 +487,6 @@ a:hover {
   color: var(--cor-texto-sub);
 }
 
-/* ─── Utilitários ────────────────────────────────────────── */
 .flex {
   display: flex;
 }
@@ -554,7 +538,6 @@ a:hover {
   font-weight: 700;
 }
 
-/* ─── Responsividade ─────────────────────────────────────── */
 @media (max-width: 640px) {
   h1 {
     font-size: 1.4rem;
